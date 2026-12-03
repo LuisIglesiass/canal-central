@@ -1,0 +1,26 @@
+CANAL CENTRAL
+=============
+
+INSTALAR
+  1. Clic derecho sobre el zip > "Extraer todo". (No lo abras desde dentro del zip.)
+  2. Doble clic en "Instalar Canal Central".
+     Si sale "Windows protegio su PC": "Mas informacion" > "Ejecutar de todas formas".
+  3. Espera a que ponga "Listo" (3 a 8 minutos, necesita internet, no pide contrasena).
+
+Al terminar tienes el icono "Canal Central" en el Escritorio y en el menu Inicio,
+y la app se abre sola. Ya puedes borrar el zip y la carpeta extraida.
+
+USAR
+  Doble clic en el icono "Canal Central". El asistente "Primeros pasos" te guia.
+  Para reiniciar o apagar: botones abajo a la izquierda, dentro de la app.
+
+ACTUALIZAR
+  Apaga la app, extrae el zip nuevo y haz doble clic en "Instalar Canal Central".
+  No se pierde nada.
+
+TUS DATOS
+  Claves, canales y videos estan en  C:\Users\TU-USUARIO\Canal Central\datos
+  Haz copias de seguridad de esa carpeta y no la compartas: contiene tus claves.
+
+Mas ayuda (cuentas que crear, YouTube, problemas): "Guia paso a paso".
+(La carpeta "archivos" es la app; no hace falta que entres en ella.)

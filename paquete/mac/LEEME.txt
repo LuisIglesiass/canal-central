@@ -1,0 +1,28 @@
+CANAL CENTRAL
+=============
+
+Que es: una app que se instala en TU ordenador (Mac) y convierte un guion
+en un video de YouTube terminado: voz, imagenes, musica, subtitulos, Shorts, miniaturas,
+calendario y subida a YouTube. Puedes llevar todos los canales que quieras.
+
+INSTALAR (solo la primera vez)
+  1. Extrae todo el contenido del .zip (clic derecho > Extraer todo). No lo abras desde dentro del zip.
+  2. Doble clic en "Instalar.command"
+     (si el Mac no deja abrirlo: clic derecho > Abrir)
+  3. Espera a que ponga "Listo" (tarda unos minutos y no pide contrasena).
+
+USAR
+  Doble clic en el icono "Canal Central" que se crea en el Escritorio al instalar.
+  (Si no aparece, vuelve a hacer doble clic en "Instalar.command".)
+  El asistente "Primeros pasos" te guia con todo lo demas.
+  Para reiniciar o apagar la app: botones abajo a la izquierda, dentro de la app.
+
+AYUDA PASO A PASO (cuentas que hay que crear, YouTube, problemas frecuentes): "Guia paso a paso"
+  (se abre en el navegador)
+
+Tus datos (claves, canales, videos) se guardan en la carpeta "datos", junto a la app.
+Para hacer una copia de seguridad, copia esa carpeta. No la compartas con nadie: contiene tus claves.
+
+ACTUALIZAR
+  Cuando haya una version nueva, la app te avisa: pulsa "Actualizar ahora".
+  Tus claves, canales y videos estan en la carpeta "datos" y NO se tocan.

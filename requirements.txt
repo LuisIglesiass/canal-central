@@ -1,0 +1,14 @@
+fastapi>=0.115
+uvicorn>=0.30
+requests>=2.31
+pillow>=10.0
+# base de zonas horarias (Windows no la trae)
+tzdata
+# ffmpeg incluido (se usa solo si el ordenador no tiene ffmpeg propio)
+imageio-ffmpeg>=0.5
+# YouTube (subida, programación y estadísticas)
+google-api-python-client>=2.130
+google-auth-oauthlib>=1.2
+# Opcionales:
+#   voz gratis local:        pip install kokoro soundfile
+#   subtítulos SRT exactos:  pip install faster-whisper

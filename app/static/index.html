@@ -1,0 +1,1702 @@
+<!doctype html>
+<html lang="es" data-theme="oscuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><!-- YouTube no sirve los logos si la petición lleva «referer» -->
+<title>Canal Central</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<style>
+/* ===== Canal Central · sistema visual =====
+   Paneles grises muy redondeados con tarjetas encima, botones píldora con rebote al pulsar,
+   filtros en píldora con indicador que se desliza y transiciones suaves entre pantallas. */
+:root {
+  --acc: #8b7cff; --ch: #8b7cff;
+  --bg: #0b0b0c; --bg2: #0b0b0c; --panel: #161617; --panel2: #1f1f21; --field: #232326; --raise: #2a2a2d;
+  --line: rgba(255,255,255,.06); --line2: rgba(255,255,255,.11);
+  --text: #f4f4f5; --muted: #a1a1aa; --dim: #6b6b74; --ink: #f4f4f5; --on-ink: #0b0b0c;
+  --ok: #3fd08f; --warn: #f2bd5c; --err: #ff6b7a;
+  --r: 14px; --r-sm: 9px;
+  --ease: cubic-bezier(.22,.8,.2,1); --spring: cubic-bezier(.28,1.4,.36,1);
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px -18px rgba(0,0,0,.6);
+  --dots: rgba(255,255,255,.06);
+  color-scheme: dark;
+}
+[data-theme=claro] {
+  --bg: #ffffff; --bg2: #ffffff; --panel: #f4f4f5; --panel2: #ffffff; --field: #ffffff; --raise: #ffffff;
+  --line: rgba(23,24,26,.06); --line2: rgba(23,24,26,.1);
+  --text: #17181a; --muted: #62646b; --dim: #9a9ca3; --ink: #17181a; --on-ink: #ffffff;
+  --shadow: 0 1px 2px rgba(23,24,26,.05), 0 10px 30px -18px rgba(23,24,26,.18);
+  --dots: rgba(23,24,26,.07);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { color: var(--text); background: var(--bg); font: 14px/1.55 "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: -.005em; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+a { color: var(--text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 25%, transparent); text-underline-offset: 3px; transition: text-decoration-color .2s; }
+a:hover { text-decoration-color: var(--text); }
+::selection { background: color-mix(in srgb, var(--acc) 30%, transparent); }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ---------- estructura ---------- */
+.app { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
+.rail { display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding: 10px; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 10px 10px 18px; font-weight: 700; letter-spacing: -.3px; font-size: 15.5px; }
+.brand img { width: 30px; height: 30px; border-radius: 8px; }
+.brand small { color: var(--dim); font-weight: 500; font-size: 11px; display: block; margin-top: -1px; letter-spacing: 0; }
+.rail-label { padding: 6px 12px 8px; font-size: 11px; color: var(--dim); font-weight: 600; }
+.chans { overflow-y: auto; overflow-x: hidden; display: grid; gap: 3px; align-content: start; flex: 1; padding: 2px; }
+.chan { display: flex; align-items: center; gap: 11px; padding: 7px 9px; border-radius: 10px; cursor: pointer; position: relative; transition: background .2s, transform .25s var(--spring); }
+.chan:hover { background: var(--panel); }
+.chan:active { transform: scale(.97); }
+.chan.sel { background: var(--panel); }
+.chan.sel::after { content: ""; position: absolute; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
+.avatar { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-weight: 750; font-size: 13px; flex: none; color: #0c0b11; background: var(--c); position: relative; overflow: hidden; }
+
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.chan .t { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chan .s { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chan .live { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-left: auto; flex: none; animation: blink 1.4s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+.rail-add { margin: 6px 0 0; }
+.rail-foot { padding: 10px 0 2px; border-top: 1px solid var(--line); display: grid; gap: 2px; margin-top: 8px; }
+.navbtn { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; border: 0; background: none; cursor: pointer; color: var(--muted); font-weight: 550; font-size: 13px; width: 100%; text-align: left; transition: background .2s, color .2s, transform .25s var(--spring); }
+.navbtn:hover, .navbtn.sel { color: var(--text); background: var(--panel); }
+.navbtn:active { transform: scale(.97); }
+.navbtn .warnDot { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--err); }
+
+main { overflow: auto; min-height: 0; position: relative; }
+.glow { display: none; position: absolute; inset: 0 0 auto 0; height: 420px; pointer-events: none;
+  background-image: radial-gradient(var(--dots) 1px, transparent 1.2px), radial-gradient(600px 240px at 20% -60px, color-mix(in srgb, var(--ch) 16%, transparent), transparent 70%);
+  background-size: 18px 18px, auto;
+  -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); transition: background .6s; }
+.view { position: relative; max-width: 1720px; margin: 0 auto; padding: 28px clamp(20px, 3vw, 44px) 80px; }
+.view > *, #tabview > *, #detail > * { animation: rise .18s ease-out both; }
+
+
+
+@keyframes rise { from { opacity: 0; } to { opacity: 1; } }
+.quiet > * { animation: none !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; animation-timing-function: var(--ease); }
+
+/* ---------- tipografía ---------- */
+h1 { font-size: 26px; line-height: 1.2; margin: 0; font-weight: 650; letter-spacing: -.5px; }
+h2 { font-size: 15px; margin: 0 0 14px; font-weight: 650; letter-spacing: -.2px; }
+h3 { margin: 18px 0 10px; font-weight: 600; color: var(--dim); font-size: 12px; }
+.eyebrow { font-size: 12px; color: var(--muted); font-weight: 550; }
+.muted { color: var(--muted); } .dim { color: var(--dim); } .small { font-size: 12.5px; }
+.sub { color: var(--muted); margin-top: 6px; max-width: 720px; font-size: 14px; }
+
+/* ---------- botones: píldoras con rebote ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 9px; border: 0; background: var(--panel); cursor: pointer; font-weight: 550; font-size: 13px; white-space: nowrap; text-decoration: none;
+  transition: background .2s, color .2s, opacity .15s, box-shadow .25s, scale .25s var(--spring); }
+.card .btn:not(.primary):not(.ghost), .tpl-detail .btn:not(.primary):not(.ghost) { background: var(--raise); box-shadow: 0 0 0 1px var(--line2); }
+.btn:hover { background: color-mix(in srgb, var(--text) 9%, var(--panel)); }
+.btn:active { scale: .95; }
+.btn:disabled { opacity: .4; cursor: default; scale: 1; }
+.btn.primary { background: var(--ink); color: var(--on-ink); }
+.btn.primary:hover { background: color-mix(in srgb, var(--ink) 86%, var(--acc)); }
+.btn.ghost { background: transparent; color: var(--muted); box-shadow: none; }
+.btn.ghost:hover { color: var(--text); background: var(--panel); }
+.btn.sm { height: 30px; padding: 0 12px; font-size: 12px; }
+.btn.block { width: 100%; }
+.btn.danger { color: var(--err); } .btn.danger:hover { background: color-mix(in srgb, var(--err) 12%, transparent); }
+.btn.danger.confirm { background: var(--err); color: #fff; }
+
+/* ---------- superficies ---------- */
+.card { background: var(--panel); border-radius: var(--r); padding: 20px; position: relative; }
+.card + .card { margin-top: 14px; }
+.card .card, .card .stat { background: var(--panel2); }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.grid { display: grid; gap: 14px; }
+.cols-2 { grid-template-columns: 1fr 1fr; } .cols-3 { grid-template-columns: repeat(3, 1fr); } .cols-4 { grid-template-columns: repeat(4, 1fr); }
+.grid > *, .row > * { min-width: 0; }
+.badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--muted); white-space: nowrap; }
+.badge.gold { background: color-mix(in srgb, var(--warn) 16%, transparent); color: color-mix(in srgb, var(--warn) 75%, var(--text)); }
+.badge.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: color-mix(in srgb, var(--ok) 70%, var(--text)); }
+.badge.err { background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); }
+.badge.blue { background: color-mix(in srgb, var(--acc) 15%, transparent); color: color-mix(in srgb, var(--acc) 65%, var(--text)); }
+.stat { padding: 16px 18px; border-radius: 12px; background: var(--panel); position: relative; overflow: hidden; }
+.stat b { display: block; font-size: 24px; font-weight: 650; letter-spacing: -.6px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat span { color: var(--muted); font-size: 12px; }
+.stat.hero { background: var(--ink); color: var(--on-ink); } .stat.hero span { color: color-mix(in srgb, var(--on-ink) 65%, transparent); }
+.alert { display: flex; gap: 10px; padding: 12px 16px; border-radius: 16px; background: color-mix(in srgb, var(--err) 10%, transparent); color: color-mix(in srgb, var(--err) 75%, var(--text)); margin-bottom: 14px; font-size: 13px; }
+.note { padding: 12px 16px; border-radius: 12px; background: var(--panel); font-size: 13px; color: var(--muted); }
+.note b { color: var(--text); }
+
+/* ---------- formularios ---------- */
+input[type=text], input[type=password], input[type=number], input[type=time], input[type=datetime-local], select, textarea.input { width: 100%; height: 40px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--field); box-shadow: 0 0 0 1px var(--line2); outline: none; transition: box-shadow .2s; }
+.card :is(input[type=text], input[type=password], input[type=number], input[type=time], input[type=datetime-local], select, textarea.input) { background: var(--panel2); }
+textarea.input { height: auto; min-height: 90px; padding: 11px 14px; resize: vertical; line-height: 1.5; }
+select { appearance: none; -webkit-appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 13px center !important; }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px var(--text) !important; }
+input[type=color] { width: 40px; height: 40px; padding: 4px; border-radius: 12px; border: 0; box-shadow: 0 0 0 1px var(--line2); background: var(--panel2); cursor: pointer; flex: none; }
+input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color]::-webkit-color-swatch { border: 0; border-radius: 8px; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 99px; background: var(--line2); outline: none; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--raise); box-shadow: 0 1px 4px rgba(0,0,0,.35), 0 0 0 1px var(--line2); cursor: grab; transition: transform .2s var(--spring); }
+input[type=range]::-webkit-slider-thumb:active { transform: scale(1.2); cursor: grabbing; }
+input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 34px; height: 20px; border-radius: 99px; background: var(--line2); position: relative; cursor: pointer; flex: none; margin: 0; transition: background .25s; }
+input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .3s var(--spring); }
+input[type=checkbox]:checked { background: var(--acc); } input[type=checkbox]:checked::after { transform: translateX(14px); }
+.f { display: grid; gap: 7px; }
+.f > label, .lab { font-size: 12.5px; color: var(--muted); font-weight: 550; display: flex; align-items: center; gap: 8px; }
+.f .hint, .opt .hint { font-size: 11.5px; color: var(--dim); line-height: 1.45; }
+label.check.opt { align-items: flex-start; } label.check.opt input { margin-top: 1px; }
+.opt > span { display: grid; gap: 2px; } .opt-t { font-weight: 550; }
+label.check { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; cursor: pointer; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px 18px; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.sw { width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer; background: var(--s); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); transition: transform .3s var(--spring), box-shadow .2s; }
+.sw:hover { transform: scale(1.15); } .sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+
+/* ---------- pestañas y selectores en píldora, con indicador deslizante ---------- */
+.tabs, .seg { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--panel); isolation: isolate; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.tabs { margin: 24px 0 24px; }
+.card .seg, .tpl-detail .seg { background: var(--panel2); box-shadow: 0 0 0 1px var(--line); }
+.tab, .seg button { position: relative; z-index: 1; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; font-weight: 550; font-size: 13px; white-space: nowrap; transition: color .25s, scale .25s var(--spring); }
+.seg button { height: 30px; padding: 0 13px; font-size: 12.5px; }
+.tab:hover, .seg button:hover { color: var(--text); }
+.tab:active, .seg button:active { scale: .95; }
+.tab.on, .seg button.on { color: var(--on-ink); }
+.pill-ind { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; border-radius: 8px; background: var(--ink); transition: transform .45s var(--spring), width .45s var(--spring); pointer-events: none; }
+.no-ind .tab.on, .no-ind button.on { background: var(--ink); }
+.tab .badge { margin-left: 6px; height: 18px; font-size: 10.5px; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
+
+/* ---------- cabecera de canal ---------- */
+.chead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.chead .avatar { width: 52px; height: 52px; border-radius: 12px; font-size: 19px; }
+.ytpill { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 99px; background: var(--panel); font-size: 12.5px; color: var(--muted); font-weight: 550; }
+.ytpill i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+.ytpill.on i { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); } .ytpill.on { color: var(--text); }
+
+/* ---------- vídeos ---------- */
+.vids { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; }
+.vlist { position: sticky; top: 0; display: grid; gap: 10px; padding: 10px; border-radius: var(--r); background: var(--panel); }
+.vlist .search input { background: var(--panel2); }
+.search { position: relative; }
+.search input { padding-left: 36px; }
+.search svg { position: absolute; left: 14px; top: 13px; opacity: .45; }
+.plist { display: grid; gap: 3px; max-height: calc(100vh - 330px); overflow: auto; }
+.proj { padding: 10px 12px; border-radius: 10px; cursor: pointer; transition: background .2s, transform .25s var(--spring); }
+.proj:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.proj:active { transform: scale(.98); }
+.proj.sel { background: var(--panel2); box-shadow: var(--shadow); }
+.proj .t { font-weight: 600; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.proj .s { margin-top: 7px; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.proj.arch { opacity: .55; } .proj.arch:hover, .proj.arch.sel { opacity: 1; }
+.mini { flex: 1; height: 4px; border-radius: 4px; background: var(--line2); overflow: hidden; }
+.mini > i { display: block; height: 100%; background: var(--ch); border-radius: 4px; transition: width .6s var(--ease); }
+.arch-toggle { margin-top: 6px; padding: 8px 12px; border: 0; background: none; color: var(--dim); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+.arch-toggle:hover { color: var(--text); }
+.empty { color: var(--dim); font-size: 13px; padding: 22px 12px; text-align: center; border-radius: 18px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+textarea.editor { width: 100%; min-height: 460px; resize: vertical; padding: 16px; border-radius: 12px; outline: none; border: 0; background: var(--panel); font: 12.5px/1.7 ui-monospace, "SF Mono", Menlo, monospace; transition: box-shadow .2s; }
+textarea.editor:focus { box-shadow: 0 0 0 2px var(--text); }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 4px 0 18px; }
+.step { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dim); }
+.step i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; background: var(--panel2); flex: none; transition: background .3s, color .3s, transform .4s var(--spring); }
+.step.done { color: var(--muted); } .step.done i { background: var(--ok); color: #05150d; }
+.step.now { color: var(--text); } .step.now i { background: var(--acc); color: #fff; transform: scale(1.12); animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--text) 8%, transparent); } }
+.bar { height: 8px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
+.bar > div { height: 100%; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 70%, var(--ink)), var(--acc)); transition: width .8s var(--ease); position: relative; overflow: hidden; }
+.bar > div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--on-ink) 35%, transparent), transparent); animation: shine 1.6s infinite; }
+@keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+details.log summary { cursor: pointer; color: var(--muted); font-size: 12.5px; margin-top: 14px; list-style: none; }
+details.log summary::-webkit-details-marker { display: none; }
+pre.log { max-height: 240px; overflow: auto; font: 11.5px/1.6 ui-monospace, Menlo, monospace; color: var(--muted); white-space: pre-wrap; margin: 10px 0 0; padding: 14px; border-radius: 16px; background: var(--panel2); }
+video { width: 100%; display: block; background: #000; }
+.player { border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 30px 60px -30px rgba(0,0,0,.6); }
+.short video { aspect-ratio: 9 / 16; object-fit: cover; }
+.chapters { display: grid; gap: 2px; max-height: 380px; overflow: auto; }
+.chap { display: flex; gap: 12px; padding: 9px 12px; border-radius: 12px; cursor: pointer; font-size: 13px; transition: background .2s; }
+.chap:hover { background: var(--panel2); }
+.chap code { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; min-width: 48px; }
+.field { margin-bottom: 14px; }
+.field .lab { justify-content: space-between; margin-bottom: 7px; }
+.field .val { padding: 12px 14px; border-radius: 14px; background: var(--panel2); white-space: pre-wrap; font-size: 13px; max-height: 220px; overflow: auto; }
+.count { color: var(--dim); font-weight: 500; margin-left: 6px; }
+.tl { display: grid; }
+.tl-item { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; position: relative; }
+.tl-item::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px; background: var(--line2); }
+.tl-item:first-child::before { top: 50%; } .tl-item:last-child::before { bottom: 50%; }
+.tl-item i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; background: var(--panel2); position: relative; z-index: 1; }
+.tl-item.main i { background: var(--ink); color: var(--on-ink); }
+.tl-item .when { text-align: right; }
+.sections { display: grid; gap: 6px; margin-top: 14px; }
+.sec { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--panel2); font-size: 13px; }
+.sec > * { min-width: 0; }
+.sec .n { color: var(--dim); font-variant-numeric: tabular-nums; }
+.sec .q { color: var(--dim); font-size: 11.5px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.howto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px 0; }
+.howto div { padding: 14px; border-radius: 12px; background: var(--panel); font-size: 13px; color: var(--muted); }
+.howto b { display: block; color: var(--text); margin-bottom: 3px; }
+.kbd { font: 11px ui-monospace, Menlo, monospace; padding: 2px 7px; border-radius: 7px; background: var(--panel2); color: var(--muted); }
+
+/* ---------- estilo ---------- */
+.style-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(460px, 36%); gap: 24px; align-items: start; }
+.previews { position: sticky; top: 0; display: grid; gap: 12px; padding: 12px; border-radius: var(--r); background: var(--panel); }
+.previews img { width: 100%; display: block; border-radius: 16px; background: var(--panel2); min-height: 60px; transition: opacity .35s, filter .35s; }
+.previews .vert { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: start; }
+.previews img.loading { opacity: .5; filter: blur(4px); }
+
+/* ---------- GPT ---------- */
+.gpt-text { width: 100%; min-height: 420px; resize: vertical; padding: 14px; border-radius: 10px; border: 0; background: var(--panel2); font: 12px/1.65 ui-monospace, Menlo, monospace; outline: none; }
+.gpt-text:focus { box-shadow: 0 0 0 2px var(--text); }
+.meter { height: 5px; border-radius: 99px; background: var(--panel2); overflow: hidden; margin-top: 8px; }
+.meter i { display: block; height: 100%; border-radius: 99px; background: var(--acc); transition: width .4s var(--ease), background .3s; }
+
+/* ---------- estadísticas ---------- */
+.vrow { display: grid; grid-template-columns: 124px 1fr auto; gap: 14px; align-items: center; padding: 10px; border-radius: 18px; transition: background .2s, transform .3s var(--spring); }
+.vrow:hover { background: var(--panel2); transform: translateX(2px); }
+.vrow img { width: 124px; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; background: var(--panel2); }
+.vrow .t { font-weight: 600; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nums { display: flex; gap: 14px; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--muted); }
+.nums b { color: var(--text); }
+.skel { border-radius: 20px; background: linear-gradient(90deg, var(--panel) 0%, color-mix(in srgb, var(--text) 6%, var(--panel)) 40%, var(--panel) 80%); background-size: 200% 100%; animation: skel 1.3s infinite linear; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* ---------- próximos vídeos (slider) ---------- */
+.slider { position: relative; }
+.slider-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 6px; margin: 0 -2px; }
+.slider-track::-webkit-scrollbar { display: none; }
+.slider-btn { position: absolute; top: 34%; z-index: 3; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 6px 18px -6px rgba(0,0,0,.5); transition: opacity .2s, scale .25s var(--spring); }
+.slider-btn:hover { scale: 1.08; } .slider-btn:active { scale: .92; }
+.slider-btn.l { left: -12px; } .slider-btn.r { right: -12px; }
+.slider.at-start .slider-btn.l, .slider.at-end .slider-btn.r { opacity: 0; pointer-events: none; }
+.up-card { flex: 0 0 clamp(230px, 22%, 300px); scroll-snap-align: start; display: block; border-radius: 12px; background: var(--panel); padding: 6px; text-decoration: none; color: inherit; transition: background .2s, transform .3s var(--spring); }
+.up-card:hover { background: color-mix(in srgb, var(--text) 5%, var(--panel)); }
+.up-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--panel2); }
+.up-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.up-card.short .up-thumb { background: #000; } .up-card.short .up-thumb img { object-fit: contain; }
+.up-kind { position: absolute; top: 7px; left: 7px; height: 20px; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 5px; font-size: 10.5px; font-weight: 650; background: rgba(0,0,0,.66); color: #fff; }
+.up-plan { border-radius: 10px; background: var(--panel2); padding: 10px 12px; font-size: 12.5px; } .up-plan-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; } .up-plan-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.up-body { padding: 9px 6px 6px; }
+.up-when { font-size: 12px; font-weight: 650; color: var(--text); text-transform: capitalize; font-variant-numeric: tabular-nums; } .up-when.late { color: var(--err); }
+.up-title { font-weight: 550; font-size: 13px; line-height: 1.4; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.up-state { font-size: 11.5px; color: var(--dim); margin-top: 5px; }
+.vthumb { position: relative; width: 124px; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: var(--panel2); }
+.vthumb img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0; aspect-ratio: auto; }
+.vdur { position: absolute; right: 5px; bottom: 5px; padding: 1px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 650; background: rgba(0,0,0,.7); color: #fff; font-variant-numeric: tabular-nums; }
+
+/* ---------- bienvenida y plantillas ---------- */
+.welcome { max-width: 760px; margin: 40px auto 0; }
+.big-mark { width: 56px; height: 56px; border-radius: 14px; margin-bottom: 18px; }
+@keyframes float { 50% { transform: translateY(-6px) rotate(-3deg); } }
+.steps-w { display: grid; gap: 10px; margin-top: 28px; }
+.step-w { display: grid; grid-template-columns: 42px 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 12px; background: var(--panel); }
+.step-w .n { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; background: var(--panel2); }
+.step-w.done .n { background: var(--ok); color: #05150d; }
+.preset { padding: 12px; border-radius: 12px; border: 0; background: var(--panel); cursor: pointer; text-align: left; transition: transform .35s var(--spring), box-shadow .25s, background .2s; }
+.preset:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--text) 4%, var(--panel)); }
+.preset:active { transform: scale(.97); }
+.preset.on { box-shadow: 0 0 0 2px var(--text); background: var(--panel2); }
+.preset b { display: block; margin: 8px 0 2px; }
+.preset .bars { display: flex; gap: 4px; } .preset .bars i { height: 7px; flex: 1; border-radius: 99px; }
+.tpl-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px; }
+.tpl-grid .preset { display: grid; gap: 6px; align-content: start; } .tpl-grid .preset b { margin: 4px 0 0; font-size: 13px; }
+.tpl-grid .badge { justify-self: start; }
+.tpl-detail { position: sticky; top: 0; }
+.tpl-detail hr { border: 0; border-top: 1px solid var(--line2) !important; }
+
+/* ---------- actividad: producciones en curso ---------- */
+.activity { position: fixed; top: 14px; right: 18px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.act-pill { display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px 0 10px; border: 0; border-radius: 10px; background: var(--ink); color: var(--on-ink); font-weight: 600; font-size: 13px; cursor: pointer; box-shadow: 0 10px 30px -12px rgba(0,0,0,.55); transition: scale .25s var(--spring); }
+.act-pill:active { scale: .96; }
+.ring { --p: 0; width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(var(--acc) calc(var(--p) * 1%), color-mix(in srgb, var(--on-ink) 22%, transparent) 0); display: grid; place-items: center; flex: none; }
+.ring::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); }
+.act-panel { width: 340px; max-height: 70vh; overflow: auto; padding: 8px; border-radius: 14px; background: var(--panel2); box-shadow: 0 0 0 1px var(--line2), 0 24px 60px -20px rgba(0,0,0,.6); animation: actIn .28s var(--spring) both; transform-origin: top right; }
+@keyframes actIn { from { opacity: 0; transform: scale(.94) translateY(-6px); } }
+.act-item { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 9px; border-radius: 10px; cursor: pointer; transition: background .2s; }
+.act-item:hover { background: var(--panel); }
+.act-item .avatar { width: 30px; height: 30px; font-size: 11px; border-radius: 8px; }
+.act-t { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-s { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.act-bar { height: 3px; border-radius: 3px; background: var(--line2); overflow: hidden; margin-top: 6px; }
+.act-bar i { display: block; height: 100%; background: var(--acc); transition: width .6s var(--ease); }
+.act-pct { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.prod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
+.prod-card { background: var(--panel); border-radius: var(--r); padding: 18px; border-top: 3px solid var(--c); }
+.prod-title { font-weight: 650; font-size: 15px; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prod-pct { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+.prod-card .steps { grid-template-columns: repeat(5, auto); gap: 6px; font-size: 11.5px; }
+
+[hidden] { display: none !important; }
+.goal { padding: 24px; }
+.card .goal-in, .goal .goal-in { width: 104px !important; height: 30px !important; padding: 0 8px !important; display: inline-block !important; font-size: 14px; text-align: right; vertical-align: 2px; }
+.goal-num { font-size: 44px; font-weight: 650; letter-spacing: -1.6px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.goal-num span { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.goal-in { width: 96px; height: 28px !important; padding: 0 8px !important; display: inline-block; font-size: 14px; text-align: right; }
+.goal-pct { font-size: 28px; font-weight: 650; letter-spacing: -.8px; color: var(--muted); }
+.goal-bar { position: relative; height: 12px; border-radius: 99px; background: var(--panel2); margin-top: 14px; }
+.goal-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--acc); transition: width .8s var(--ease); min-width: 8px; }
+.goal-bar b { position: absolute; top: -3px; width: 2px; height: 18px; border-radius: 2px; background: var(--text); opacity: .5; transform: translateX(-1px); }
+.home-table { display: grid; font-variant-numeric: tabular-nums; }
+.ht-h, .ht-r { display: grid; grid-template-columns: minmax(150px, 2fr) repeat(4, minmax(60px, 1fr)); gap: 10px; align-items: center; padding: 10px 8px; font-size: 13px; text-align: right; }
+.ht-h { color: var(--dim); font-size: 12px; border-bottom: 1px solid var(--line2); } .ht-h span:first-child, .ht-n { text-align: left; }
+.ht-r { border-radius: 10px; color: inherit; text-decoration: none; transition: background .2s; } .ht-r:hover { background: var(--panel2); }
+.ht-n { display: flex; align-items: center; gap: 10px; min-width: 0; } .ht-n > span { min-width: 0; flex: 1; display: grid; gap: 4px; } .ht-n b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht-bar { display: block; height: 4px; border-radius: 4px; background: var(--line2); overflow: hidden; } .ht-bar u { display: block; height: 100%; background: var(--c); text-decoration: none; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 160px; }
+.bars i { flex: 1; min-width: 3px; border-radius: 3px 3px 0 0; background: var(--acc); opacity: .85; transition: opacity .2s; } .bars i:hover { opacity: 1; }
+
+/* ---------- resumen general ---------- */
+.home-top { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 14px; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.kpi { background: var(--panel); border-radius: var(--r); padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; min-height: 106px; }
+.kpi span { color: var(--muted); font-size: 12.5px; }
+.kpi b { font-size: 32px; font-weight: 650; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.kpi b small, .goal-facts small, .goal-pct small { font-size: 14px; font-weight: 500; color: var(--dim); letter-spacing: 0; }
+.goal-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.goal-bar u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--bg); opacity: .8; }
+.goal-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line2); }
+.goal-facts b { display: block; font-size: 20px; font-weight: 650; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.goal-facts span { font-size: 12px; color: var(--muted); }
+.chart { display: grid; grid-template-columns: 40px 1fr; gap: 8px; margin-top: 12px; height: 220px; position: relative; }
+.chart-y { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--dim); text-align: right; padding-bottom: 20px; font-variant-numeric: tabular-nums; }
+.chart-area { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.chart .bars { flex: 1; height: auto; border-bottom: 1px solid var(--line2); background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% 50%; }
+.chart-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); height: 20px; padding-top: 4px; }
+.need-line { position: absolute; left: 0; right: 0; margin-bottom: 20px; border-top: 1px dashed var(--warn); pointer-events: none; }
+.need-line span { position: absolute; right: 0; top: -18px; font-size: 11px; color: var(--warn); background: var(--panel); padding: 0 4px; }
+.chart.ghost { display: block; }
+.chart.ghost .bars { opacity: .25; height: 100%; }
+.chart.ghost .bars i { background: var(--muted); }
+.ghost-msg { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 4px; }
+.ghost-msg span { color: var(--muted); font-size: 12.5px; max-width: 360px; }
+.chan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.chan-card { background: var(--panel); border-radius: var(--r); padding: 18px; color: inherit; text-decoration: none; border-top: 3px solid var(--c); transition: background .2s, transform .3s var(--spring); }
+.chan-card:hover { background: color-mix(in srgb, var(--text) 4%, var(--panel)); transform: translateY(-2px); }
+.cc-name { font-weight: 650; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-share { font-size: 13px; font-weight: 650; color: var(--muted); background: var(--panel2); border-radius: 6px; padding: 3px 8px; }
+.cc-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+.cc-nums b { display: block; font-size: 22px; font-weight: 650; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+.cc-nums span { font-size: 11.5px; color: var(--muted); }
+.cc-goal { margin-top: 14px; } .cc-bar { height: 5px; border-radius: 5px; background: var(--line2); margin-top: 6px; overflow: hidden; } .cc-bar i { display: block; height: 100%; background: var(--c); min-width: 3px; }
+.top-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.top-card { display: block; color: inherit; text-decoration: none; }
+.top-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--panel2); }
+.top-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--ease); } .top-card:hover .top-thumb img { transform: scale(1.04); }
+.top-rank { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: var(--ink); color: var(--on-ink); font-size: 12px; font-weight: 700; }
+.top-views { position: absolute; right: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,.72); color: #fff; font-size: 11.5px; font-weight: 650; }
+.top-t { font-weight: 600; font-size: 13px; line-height: 1.4; margin-top: 9px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+@media (max-width: 1100px) { .home-top { grid-template-columns: 1fr; } .goal-facts { grid-template-columns: 1fr 1fr; } }
+
+.wiz { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; margin-top: 22px; align-items: start; }
+.wiz-nav { display: grid; gap: 4px; position: sticky; top: 0; }
+.wiz-step { display: flex; gap: 12px; align-items: center; text-align: left; padding: 11px 12px; border: 0; border-radius: 12px; background: transparent; cursor: pointer; color: var(--muted); transition: background .2s; }
+.wiz-step:hover { background: var(--panel); } .wiz-step.on { background: var(--panel); color: var(--text); box-shadow: inset 3px 0 0 var(--acc); }
+.wiz-step i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; background: var(--panel2); flex: none; }
+.wiz-step.done i { background: var(--ok); color: #05150d; } .wiz-step.on:not(.done) i { background: var(--ink); color: var(--on-ink); }
+.wiz-step span { display: grid; min-width: 0; } .wiz-step b { font-size: 13px; font-weight: 600; } .wiz-step small { font-size: 11.5px; color: var(--dim); }
+.wiz-body { padding: 26px; min-height: 420px; } .wiz-body h2 { font-size: 20px; letter-spacing: -.4px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+.wiz-foot { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line2); }
+.opt-card { display: grid; gap: 4px; padding: 14px; border-radius: 12px; background: var(--panel2); }
+.help { margin-top: 10px; border-radius: 10px; background: var(--panel2); } .help summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 550; color: var(--muted); list-style: none; }
+.help summary::before { content: '▸ '; } .help[open] summary::before { content: '▾ '; } .help summary:hover { color: var(--text); }
+.help-body { padding: 0 14px 12px; font-size: 13px; color: var(--muted); line-height: 1.65; } .help-body ol { margin: 0; padding-left: 20px; } .help-body li { margin-bottom: 5px; }
+.help-body code { background: var(--panel); padding: 1px 6px; border-radius: 5px; font-size: 12px; } .help-body a { color: var(--text); }
+.steps-y { display: grid; gap: 12px; margin-top: 8px; }
+.sy { display: grid; grid-template-columns: 32px 1fr; gap: 12px; padding: 14px; border-radius: 12px; background: var(--panel2); }
+.sy > i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; background: var(--panel); } .sy.done > i { background: var(--ok); color: #05150d; }
+@media (max-width: 900px) { .wiz { grid-template-columns: 1fr; } .wiz-nav { position: static; grid-template-columns: 1fr 1fr; } }
+
+.power { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; } .power .navbtn { justify-content: center; gap: 7px; }
+.update-back { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: rgba(8,8,12,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: rise .25s ease-out both; }
+.update-box { width: min(440px, 100%); display: grid; justify-items: center; gap: 10px; text-align: center; padding: 28px; border-radius: 20px; background: var(--panel2); box-shadow: 0 0 0 1px var(--line2), 0 30px 80px -20px rgba(0,0,0,.6); }
+.update-box img { width: 60px; height: 60px; border-radius: 16px; } .update-box h2, .update-box p { margin: 0; }
+.update-notes { width: 100%; max-height: 180px; overflow: auto; text-align: left; white-space: pre-wrap; font-size: 13px; padding: 12px 14px; border-radius: 12px; background: var(--bg); }
+.cover-screen { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: var(--bg); animation: rise .25s ease-out both; padding: 24px; }
+.cover-screen img { width: 72px; height: 72px; border-radius: 18px; } .cover-screen h1 { font-size: 22px; } .cover-screen p { color: var(--muted); max-width: 420px; margin: 0; }
+.spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line2); border-top-color: var(--acc); animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+
+.player.off { opacity: .35; filter: grayscale(1); } .tl-item.skip { opacity: .45; } .tl-item.skip .when { text-decoration: line-through; }
+
+/* ---------- avisos ---------- */
+.toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); display: grid; gap: 8px; z-index: 50; justify-items: center; }
+.toast { padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--on-ink); box-shadow: 0 16px 40px -14px rgba(0,0,0,.55); font-size: 13px; font-weight: 550; animation: toastIn .45s var(--spring) both; display: flex; gap: 8px; align-items: center; max-width: 520px; }
+.toast.err { background: var(--err); color: #fff; }
+.toast.out { animation: toastOut .3s var(--ease) both; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(16px) scale(.9); } }
+@keyframes toastOut { to { opacity: 0; transform: translateY(8px) scale(.95); } }
+.saved { font-size: 11.5px; color: var(--ok); opacity: 0; transition: opacity .3s; } .saved.on { opacity: 1; }
+
+@media (max-width: 1100px) { .style-grid, .vids, .tpl-wrap { grid-template-columns: 1fr; } .vlist, .previews, .tpl-detail { position: static; } .plist { max-height: 300px; } }
+@media (max-width: 820px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .rail { max-height: 230px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .cols-2, .cols-3, .cols-4, .howto, .steps { grid-template-columns: 1fr; }
+  .view { padding: 22px 16px 60px; } h1 { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail">
+    <div class="brand"><img src="/favicon.svg?v=2" alt=""><div>Canal Central<small>tus canales, un solo sitio</small></div></div>
+    <div style="padding:0 2px 6px"><button class="navbtn" id="navStart" onclick="go('#/inicio')" hidden>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Primeros pasos<span class="badge ok" id="navStartN" style="margin-left:auto"></span></button>
+      <button class="navbtn" id="navHome" onclick="go('#/resumen')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen general</button></div>
+    <div class="rail-label">Canales</div>
+    <div class="chans" id="chans"></div>
+    <div class="rail-add"><button class="btn ghost block" style="justify-content:flex-start" onclick="go('#/nuevo')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nuevo canal</button></div>
+    <div class="rail-foot">
+      <div class="power"><button class="navbtn" onclick="appPower('reiniciar')" title="Vuelve a arrancar la app (carga los cambios)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Reiniciar</button>
+      <button class="navbtn" onclick="appPower('apagar')" title="Cierra la app"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg>Apagar</button></div>
+      <button class="navbtn" id="navProd" onclick="go('#/produccion')" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>
+        En producción<span class="badge" id="navProdN" style="margin-left:auto"></span></button>
+      <button class="navbtn" id="navSettings" onclick="go('#/ajustes')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        Ajustes<span id="setWarn"></span></button>
+      <button class="navbtn" onclick="toggleTheme()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <span id="themeLabel">Tema claro</span></button>
+    </div>
+  </nav>
+  <main id="main"><div class="glow"></div><div class="view" id="view"></div></main>
+</div>
+<div class="toasts" id="toasts"></div>
+<div id="activity" class="activity" hidden></div>
+
+<script>
+/* ================= utilidades ================= */
+const $ = s => document.querySelector(s);
+const esc = s => (s ?? '').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STEPS = ['Voz', 'Material visual', 'Montaje', 'Shorts', 'Paquete de subida'];
+const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const PALETTE = ['#8b7cff', '#9eccff', '#f2c46d', '#ff8a65', '#ff6b9a', '#4fd69c', '#3fc5d6', '#c08bff', '#e8e4d8'];
+const S = { set: null, chans: [], cid: null, ch: null, tab: 'videos', pid: null, projects: [], ptab: 'video', timer: null, lastSig: '', draft: {}, mode: 'long', tts: null };
+try { S.draft = JSON.parse(localStorage.getItem('cc-draft') || '{}'); S.mode = localStorage.getItem('cc-mode') || 'long'; } catch (e) {}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : r.statusText);
+  return data;
+}
+const P = (path = '') => `/api/channels/${S.cid}${path}`;
+function toast(msg, kind = 'ok') {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`; el.innerHTML = `${kind === 'ok' ? '✓' : '⚠'} <span>${esc(msg)}</span>`;
+  $('#toasts').appendChild(el); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 3200);
+}
+async function copyText(text, label = 'Copiado') {
+  try { await navigator.clipboard.writeText(text); toast(label); } catch (e) { toast('No se pudo copiar', 'err'); }
+}
+const copyBtn = (id, label) => `<button class="btn sm ghost" onclick="copyText(document.getElementById('${id}').innerText, '${label}')">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copiar</button>`;
+const initials = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const fmtN = n => n == null ? '–' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : n.toLocaleString('es');
+const fmtShort = iso => new Date(iso).toLocaleString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const toLocalInput = iso => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+function avatar(c, big) {
+  return `<div class="avatar" style="--c:${esc(c.color)}">${esc(initials(c.nombre))}${c.miniatura ? `<img src="${esc(c.miniatura)}" alt="" onerror="this.remove()">` : ''}</div>`;
+}
+
+/* ================= tema ================= */
+function applyTheme() {
+  const s = S.set || {};
+  document.documentElement.dataset.theme = s.tema === 'claro' ? 'claro' : 'oscuro';
+  document.documentElement.style.setProperty('--acc', s.acento || '#8b7cff');
+  $('#themeLabel').textContent = s.tema === 'claro' ? 'Tema oscuro' : 'Tema claro';
+}
+async function toggleTheme() {
+  S.set = { ...S.set, ...(await api('/api/settings', { method: 'PUT', body: JSON.stringify({ tema: S.set.tema === 'claro' ? 'oscuro' : 'claro' }) })) };
+  applyTheme();
+}
+
+/* ================= barra lateral ================= */
+async function loadChans() { S.chans = await api('/api/channels'); drawRail(); }
+function drawRail() {
+  $('#chans').innerHTML = S.chans.map(c => `<div class="chan ${c.id === S.cid && S.view === 'channel' ? 'sel' : ''}" style="--c:${esc(c.color)}" onclick="go('#/c/${c.id}')">
+      ${avatar(c)}<div style="min-width:0"><div class="t">${esc(c.nombre)}</div><div class="s">${c.conectado ? '● ' + esc(c.youtube || 'YouTube conectado') : esc(c.nicho || 'Sin conectar a YouTube')}</div></div>
+      ${(S.running || {})[c.id] ? '<span class="live" title="Produciendo"></span>' : ''}
+    </div>`).join('') || '<div class="empty" style="margin:0 6px">Aún no hay canales</div>';
+  const wz = wizardState(); $('#navStart').hidden = wz.done === wz.total && S.view !== 'start'; $('#navStart').classList.toggle('sel', S.view === 'start'); $('#navStartN').textContent = `${wz.done}/${wz.total}`;
+  $('#navSettings').classList.toggle('sel', S.view === 'settings'); $('#navHome').classList.toggle('sel', S.view === 'home');
+  const nProd = (S.act?.list || []).length; $('#navProd').hidden = !nProd && S.view !== 'activity'; $('#navProd').classList.toggle('sel', S.view === 'activity'); $('#navProdN').textContent = nProd || '';
+  const s = S.set || {};
+  $('#setWarn').innerHTML = (!s.elevenlabs_key?.set || s.ffmpeg === false) ? '<span class="warnDot" title="Falta configurar algo"></span>' : '';
+}
+
+/* ================= rutas ================= */
+function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+window.addEventListener('hashchange', () => document.startViewTransition ? document.startViewTransition(() => route()) : route());
+
+/* indicador que se desliza bajo la pestaña o el botón elegido (pestañas y selectores en píldora) */
+const _pillPos = new Map();
+function syncPills() {
+  document.querySelectorAll('.tabs, .seg').forEach(box => {
+    const on = box.querySelector(':scope > .on');
+    let ind = box.querySelector(':scope > .pill-ind');
+    if (!on) { if (ind) ind.style.opacity = 0; return; }
+    const key = [...box.querySelectorAll(':scope > button')].map(b => b.textContent.trim()).join('|');
+    if (!ind) {
+      ind = document.createElement('span'); ind.className = 'pill-ind'; box.prepend(ind);
+      const prev = _pillPos.get(key);  // al volver a pintar la pantalla, arranca donde estaba y se desliza
+      if (prev) { ind.style.transition = 'none'; ind.style.width = prev.w + 'px'; ind.style.transform = `translateX(${prev.x}px)`; ind.offsetWidth; ind.style.transition = ''; }
+    }
+    const x = on.offsetLeft, w = on.offsetWidth;
+    ind.style.opacity = 1; ind.style.width = w + 'px'; ind.style.transform = `translateX(${x}px)`;
+    _pillPos.set(key, { x, w });
+  });
+}
+let _pillRaf = 0;
+new MutationObserver(() => { cancelAnimationFrame(_pillRaf); _pillRaf = requestAnimationFrame(syncPills); })
+  .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+window.addEventListener('resize', syncPills);
+async function route() {
+  clearInterval(S.timer); S.lastSig = ''; $('#main').scrollTop = 0; $('#view').classList.remove('quiet'); if (S.audio) S.audio.pause();
+  const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  if (parts[0] === 'inicio') { S.view = 'start'; S.cid = null; setCh(null); drawRail(); return viewWizard(parts[1]); }
+  if (parts[0] === 'resumen') { S.view = 'home'; S.cid = null; setCh(null); drawRail(); return viewHome(); }
+  if (parts[0] === 'produccion') { S.view = 'activity'; S.cid = null; setCh(null); drawRail(); return viewActivity(); }
+  if (parts[0] === 'ajustes') { S.view = 'settings'; S.cid = null; setCh(null); drawRail(); return viewSettings(); }
+  if (parts[0] === 'nuevo') { S.view = 'new'; S.cid = null; setCh(null); drawRail(); return viewNewChannel(); }
+  if (parts[0] === 'c' && S.chans.some(c => c.id === parts[1])) {
+    const changed = S.cid !== parts[1];
+    S.view = 'channel'; S.cid = parts[1]; S.tab = parts[2] || 'videos'; S.pid = parts[3] || null;
+    if (changed || !S.ch) { S.ch = await api(P()); S.projects = []; }
+    setCh(S.ch.color); drawRail();
+    syncYoutube(S.cid);
+    return viewChannel();
+  }
+  go(S.chans.length ? '#/resumen' : '#/inicio');
+}
+function syncYoutube(cid, force) {  // trae lo programado en YouTube (máx. una vez cada 5 min) y refresca lo que se ve
+  if (!S.chans.find(c => c.id === cid)?.conectado) return;
+  api(`/api/channels/${cid}/sync${force ? '?force=true' : ''}`, { method: 'POST' }).then(r => {
+    if (r.cache || S.cid !== cid) return;
+    loadList().catch(() => {}); if (S.tab === 'stats') tabStats(); else if (S.tab === 'videos' && S.pid) viewProject(true);
+    if (r.actualizados) toast(`Calendario sincronizado con YouTube (${r.actualizados} fechas actualizadas)`);
+  }).catch(() => {});
+}
+function setCh(color) { document.documentElement.style.setProperty('--ch', color || (S.set?.acento) || '#8b7cff'); }
+
+/* ================= bienvenida ================= */
+/* ================= asistente de primeros pasos ================= */
+const skipped = k => { try { return localStorage.getItem('cc-skip-' + k) === '1'; } catch (e) { return false; } };
+function wizardState() {
+  const st = S.set || {}, ok = {
+    sistema: st.ffmpeg !== false,
+    voz: !!st.elevenlabs_key?.set || skipped('voz'),
+    material: !!(st.pexels_key?.set || st.pixabay_key?.set) || skipped('material'),
+    canal: S.chans.length > 0,
+    youtube: (!!st.google_client_secret && S.chans.some(c => c.conectado)) || skipped('youtube'),
+  };
+  return { ok, done: Object.values(ok).filter(Boolean).length, total: Object.keys(ok).length };
+}
+const WIZ = [
+  ['sistema', 'Comprobar la instalación', 'Que todo lo necesario está en su sitio'],
+  ['voz', 'La voz del narrador', 'ElevenLabs o la voz gratis de Kokoro'],
+  ['material', 'Imágenes y vídeos gratis', 'Pexels y Pixabay (opcional)'],
+  ['canal', 'Crear tu primer canal', 'Nombre, tema y estilo'],
+  ['youtube', 'Conectar YouTube', 'Para subir y ver estadísticas (opcional)'],
+  ['video', 'Tu primer vídeo', 'Del guion al vídeo terminado'],
+];
+const help = (title, body) => `<details class="help"><summary>${title}</summary><div class="help-body">${body}</div></details>`;
+function viewWizard(step) {
+  const wz = wizardState(), cur = step || (WIZ.find(([k]) => k !== 'video' && !wz.ok[k]) || ['video'])[0];
+  S.wiz = cur;
+  const st = S.set;
+  const keyBox = (k, label) => `<div class="f"><label>${label} ${st[k].set ? `<span class="badge ok">Guardada ···${esc(st[k].end)}</span>` : ''}</label>
+    <div class="row" style="flex-wrap:nowrap"><input type="password" id="wk-${k}" placeholder="${st[k].set ? 'Pega otra para cambiarla' : 'Pega aquí la clave'}" autocomplete="off">
+    <button class="btn primary" onclick="wizKey('${k}', this)">Guardar y probar</button></div><div class="small" id="wr-${k}"></div></div>`;
+  const body = {
+    sistema: `<h2>Comprobar la instalación</h2>
+      ${st.ffmpeg === false ? `<div class="alert">⚠ No encuentro <b>ffmpeg</b>, el programa que monta los vídeos. Cierra la app y vuelve a ejecutar el instalador (en Windows «Instalar Canal Central», en Mac «Instalar.command»). Repetirlo no rompe nada.</div>`
+        : `<div class="note"><b>Todo en orden.</b> La app y el programa que monta los vídeos (ffmpeg) están instalados. No tienes que hacer nada más en este paso.</div>`}
+      <p class="muted small">Esta app funciona <b>solo en tu ordenador</b>: nadie de fuera puede entrar. Todo lo que crees (vídeos, claves, ajustes) se guarda en la carpeta <b>datos</b> junto a la app.</p>`,
+    voz: `<h2>La voz del narrador</h2>
+      <p class="muted">Cada vídeo lleva una voz que lee el guion. Tienes dos opciones:</p>
+      <div class="grid cols-2">
+        <div class="opt-card"><b>ElevenLabs</b><span class="small muted">La más natural. Es de pago por uso (tiene un plan gratuito pequeño para probar). Es lo único que cuesta dinero de todo el sistema.</span></div>
+        <div class="opt-card"><b>Kokoro (gratis)</b><span class="small muted">Funciona en tu ordenador, sin gastar. Suena algo menos natural. Se activa luego en los ajustes de cada canal.</span></div></div>
+      <div style="margin-top:18px">${keyBox('elevenlabs_key', 'Clave de ElevenLabs')}</div>
+      ${help('¿Cómo consigo la clave?', `<ol><li>Entra en <a href="https://elevenlabs.io" target="_blank">elevenlabs.io</a> y crea una cuenta o inicia sesión.</li><li>Abajo a la izquierda, pulsa tu perfil → <b>API Keys</b> → <b>Create API Key</b>.</li><li>Ponle un nombre (p. ej. «Canal Central») y créala.</li><li>Copia la clave (empieza por <code>sk_</code>) y pégala aquí arriba.</li></ol><p class="small muted">Con el plan gratuito caben pocos vídeos al mes. Cada carácter del guion es un crédito: la app te dice el total antes de producir.</p>`)}
+      <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="wizSkip('voz')">Prefiero empezar con la voz gratis (Kokoro)</button></div>`,
+    material: `<h2>Imágenes y vídeos gratis</h2>
+      <p class="muted">La app busca sola las imágenes y los vídeos de cada momento del guion. <b>NASA, Wikimedia y The Met no necesitan clave</b>. Pexels y Pixabay dan mucho vídeo real y son gratis: merece la pena poner al menos una.</p>
+      ${keyBox('pexels_key', 'Clave de Pexels')}${help('¿Cómo la consigo?', `<ol><li>Entra en <a href="https://www.pexels.com/api/" target="_blank">pexels.com/api</a>, crea una cuenta y pulsa <b>Your API Key</b>.</li><li>Rellena el formulario corto (en «uso» vale: <i>Creating documentary videos for YouTube</i>).</li><li>Copia la clave y pégala aquí.</li></ol>`)}
+      <div style="height:14px"></div>
+      ${keyBox('pixabay_key', 'Clave de Pixabay')}${help('¿Cómo la consigo?', `<ol><li>Crea una cuenta en <a href="https://pixabay.com" target="_blank">pixabay.com</a> y entra en <a href="https://pixabay.com/api/docs/" target="_blank">pixabay.com/api/docs</a>.</li><li>En el apartado <i>Parameters</i> verás tu clave (<b>key</b>) en verde. Cópiala y pégala aquí.</li></ol>`)}
+      <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="wizSkip('material')">Saltar este paso</button></div>`,
+    canal: `<h2>Crear tu primer canal</h2>
+      <p class="muted">Un canal es un tema (espacio, historia, jardinería…) con su propio estilo: colores, tipografías, voz, calendario y GPT. Puedes tener todos los que quieras.</p>
+      ${S.chans.length ? `<div class="note"><b>Ya tienes ${S.chans.length} ${S.chans.length === 1 ? 'canal' : 'canales'}:</b> ${S.chans.map(c => esc(c.nombre)).join(', ')}. Puedes crear más cuando quieras.</div>` : ''}
+      <div class="row" style="margin-top:14px"><button class="btn primary" onclick="go('#/nuevo')">${S.chans.length ? 'Crear otro canal' : 'Elegir tema y crear el canal'}</button></div>
+      ${help('¿Qué plantilla elijo?', `<p>Hay más de 20 plantillas. Cada una muestra el <b>RPM estimado</b> (lo que paga YouTube por cada 1.000 visualizaciones en ese tema), la duración ideal, la voz y la música que encajan y los riesgos del nicho. Elige un tema que te guste: tendrás que hacer muchos vídeos.</p><p class="small muted">Todo lo que traiga la plantilla (colores, voz, fuentes de imágenes…) se puede cambiar después.</p>`)}`,
+    youtube: `<h2>Conectar YouTube <span class="badge">opcional</span></h2>
+      <p class="muted">Sirve para <b>subir y programar vídeos desde la app</b> y ver las estadísticas de cada canal. Sin esto puedes hacerlo todo igual: subes tú el vídeo a YouTube Studio y copias el título y la descripción que te prepara la app.</p>
+      <div class="steps-y">
+        <div class="sy ${st.google_client_secret ? 'done' : ''}"><i>${st.google_client_secret ? '✓' : '1'}</i><div><b>Una credencial de Google (se hace una sola vez)</b>
+          <div class="small muted">Gratis, unos 10 minutos. Sirve para todos tus canales.</div>
+          ${st.google_client_secret ? '' : `<label class="btn sm primary" style="margin-top:8px">Subir el archivo JSON de Google<input type="file" accept=".json,application/json" hidden onchange="wizSecret(this)"></label>`}
+          ${help('Cómo crear la credencial, paso a paso', `<ol>
+            <li>Entra en <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a> con tu cuenta de Google y acepta las condiciones.</li>
+            <li>Arriba, junto al logo de Google Cloud, abre el selector de proyectos → <b>Proyecto nuevo</b> → nombre «Canal Central» → <b>Crear</b>.</li>
+            <li>En el buscador de arriba escribe <b>YouTube Data API v3</b>, ábrela y pulsa <b>Habilitar</b>.</li>
+            <li>Menú ☰ → <b>APIs y servicios</b> → <b>Pantalla de consentimiento de OAuth</b> (o <i>Google Auth Platform</i>) → <b>Empezar</b>. Pon de nombre «Canal Central» y tu correo; en público elige <b>Externo</b>.</li>
+            <li>En <b>Público</b> → <b>Usuarios de prueba</b> → <b>Añadir usuarios</b>: pon el correo de Google que gestiona tu canal de YouTube. Deja la app en modo «Prueba».</li>
+            <li>Ve a <b>Clientes</b> → <b>Crear cliente</b> → tipo <b>App de escritorio</b> → <b>Crear</b> → <b>Descargar JSON</b>.</li>
+            <li>Vuelve aquí y pulsa <b>Subir el archivo JSON de Google</b>.</li></ol>
+            <p class="small muted">En modo «Prueba» Google caduca la conexión cada 7 días: bastará con pulsar «Conectar» otra vez (10 segundos).</p>`)}</div></div>
+        <div class="sy ${S.chans.some(c => c.conectado) ? 'done' : ''}"><i>${S.chans.some(c => c.conectado) ? '✓' : '2'}</i><div><b>Conectar cada canal</b>
+          <div class="small muted">En los ajustes de cada canal, pulsa <b>Conectar con YouTube</b>. Se abre el navegador: elige tu cuenta de Google y, si el canal es de marca, elige <b>el canal</b> en la pantalla «Elige una cuenta o un canal». Si Google avisa de «app no verificada», pulsa <b>Configuración avanzada</b> → continuar.</div>
+          ${S.chans.length ? `<div class="row" style="margin-top:8px;gap:6px">${S.chans.map(c => `<button class="btn sm" onclick="go('#/c/${c.id}/ajustes')">${c.conectado ? '✓ ' : ''}${esc(c.nombre)}</button>`).join('')}</div>` : '<div class="small dim" style="margin-top:6px">Primero crea un canal (paso anterior).</div>'}</div></div></div>
+      <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="wizSkip('youtube')">Lo haré más tarde</button></div>`,
+    video: `<h2>Tu primer vídeo</h2>
+      <p class="muted">Los guiones los escribe un GPT de ChatGPT con instrucciones hechas para tu canal. El flujo de cada vídeo es este:</p>
+      <div class="steps-y">
+        <div class="sy"><i>1</i><div><b>Crea el GPT de tu canal (una vez)</b><div class="small muted">En tu canal → pestaña <b>GPT</b> tienes el nombre, la descripción y las instrucciones para copiar y pegar en ChatGPT (Explorar GPTs → Crear → Configurar).</div></div></div>
+        <div class="sy"><i>2</i><div><b>Pídele un tema</b><div class="small muted">Escribe solo el tema, en inglés: <i>the moons of Jupiter</i>. Prueba con <i>…, short</i> para una prueba corta. Para un Short suelto: <i>shorts: …</i></div></div></div>
+        <div class="sy"><i>3</i><div><b>Lee el guion y cambia algo</b><div class="small muted">Una frase, una curiosidad, tu opinión: ese toque personal es lo que YouTube distingue del contenido en masa.</div></div></div>
+        <div class="sy"><i>4</i><div><b>Pégalo en la app y produce</b><div class="small muted">Canal → <b>Vídeos</b> → pega el guion → <b>Producir</b>. Para probar sin gastar créditos, elige la voz <b>Prueba</b>. Puedes pausar y seguir cuando quieras.</div></div></div>
+        <div class="sy"><i>5</i><div><b>Revisa y publica</b><div class="small muted">Mira el vídeo y los Shorts, genera la miniatura con los prompts que te da la app y sube (desde la app o a mano).</div></div></div></div>
+      ${S.chans.length ? `<div class="row" style="margin-top:16px"><button class="btn primary" onclick="go('#/c/${S.chans[0].id}/gpt')">Ir a las instrucciones del GPT</button><button class="btn" onclick="go('#/resumen')">Ir al resumen</button></div>` : ''}`,
+  }[cur];
+  $('#view').innerHTML = `<div class="eyebrow">Bienvenido a Canal Central</div><h1 style="margin-top:4px">Primeros pasos</h1>
+    <p class="sub">Sigue los pasos en orden. Cada uno explica qué es, para qué sirve y cómo hacerlo. Puedes volver aquí cuando quieras desde la barra lateral.</p>
+    <div class="wiz"><div class="wiz-nav">${WIZ.map(([k, t, d], n) => { const done = k === 'video' ? false : wz.ok[k]; return `<button class="wiz-step ${k === cur ? 'on' : ''} ${done ? 'done' : ''}" onclick="go('#/inicio/${k}')"><i>${done ? '✓' : n + 1}</i><span><b>${t}</b><small>${d}</small></span></button>`; }).join('')}</div>
+      <div class="card wiz-body">${body}
+        <div class="row wiz-foot"><button class="btn ghost" ${cur === WIZ[0][0] ? 'disabled' : ''} onclick="wizGo(-1)">← Anterior</button><span class="spacer"></span>${cur === 'video' ? '' : `<button class="btn ${wz.ok[cur] ? 'primary' : ''}" onclick="wizGo(1)">${wz.ok[cur] ? 'Siguiente →' : 'Saltar →'}</button>`}</div></div></div>`;
+}
+function wizGo(d) { const k = WIZ.map(x => x[0]), i = Math.max(0, Math.min(k.length - 1, k.indexOf(S.wiz) + d)); go('#/inicio/' + k[i]); }
+function wizSkip(k) { try { localStorage.setItem('cc-skip-' + k, '1'); } catch (e) {} drawRail(); wizGo(1); }
+async function wizKey(k, btn) {
+  const v = $('#wk-' + k).value.trim(), out = $('#wr-' + k);
+  if (!v && !S.set[k].set) return toast('Pega la clave primero', 'err');
+  btn.disabled = true; btn.textContent = 'Probando…';
+  try {
+    if (v) S.set = { ...S.set, ...(await api('/api/settings', { method: 'PUT', body: JSON.stringify({ [k]: v }) })) };
+    const r = await api(`/api/settings/test/${k.replace('_key', '')}`, { method: 'POST' });
+    out.innerHTML = r.ok ? `<span class="badge ok">✓ ${esc(r.detalle)}</span>` : `<span class="badge err">${esc(r.detalle)}</span>`;
+    if (r.ok) { drawRail(); setTimeout(() => { if (S.view === 'start') viewWizard(S.wiz); }, 900); }
+  } catch (e) { out.innerHTML = `<span class="badge err">${esc(e.message)}</span>`; }
+  btn.disabled = false; btn.textContent = 'Guardar y probar';
+}
+async function wizSecret(input) {
+  const f = input.files[0]; if (!f) return;
+  try { await api('/api/settings/google', { method: 'POST', body: JSON.stringify({ json_text: await f.text() }) }); S.set = await api('/api/settings'); toast('Credencial de Google guardada'); drawRail(); viewWizard('youtube'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+/* ================= nuevo canal ================= */
+function viewNewChannel() {
+  const presets = S.set.presets || [];
+  S.newPreset = S.newPreset || 'general';
+  const P0 = presets.find(p => p.id === S.newPreset) || presets[0] || {};
+  const name = $('#nName')?.value || '';
+  $('#view').innerHTML = `<div style="max-width:1080px">
+    <div class="eyebrow">Nuevo canal</div><h1 style="margin-top:6px">¿De qué va tu canal?</h1>
+    <p class="sub">Elige un nicho. Cada plantilla trae su estilo visual, voz, fuentes de material, instrucciones de GPT, estilo de miniaturas y calendario. Después puedes cambiarlo todo.</p>
+    <div class="tpl-wrap" style="margin-top:22px">
+      <div class="tpl-grid">${presets.map(p => `<button class="preset ${S.newPreset === p.id ? 'on' : ''}" onclick="pickPreset('${p.id}')">
+          <div class="bars">${p.colores.map(c => `<i style="background:${esc(c)}"></i>`).join('')}</div>
+          <b>${esc(p.label)}</b>${p.rpm ? `<span class="badge ok" title="RPM estimado (USD por 1.000 vistas) en vídeos largos">RPM ${esc(p.rpm)}</span>` : '<span class="badge">A tu medida</span>'}
+        </button>`).join('')}</div>
+      <div class="card tpl-detail">
+        <div class="row"><div class="avatar" style="--c:${esc(P0.color)}">${esc(initials(P0.label))}</div><div style="flex:1;min-width:0"><h2 style="margin:0">${esc(P0.label)}</h2>${P0.nicho ? `<div class="small dim">${esc(P0.nicho)}</div>` : ''}</div></div>
+        ${P0.rpm ? `<div class="grid cols-2" style="margin-top:14px;gap:10px"><div class="stat"><span>RPM estimado</span><b style="font-size:20px">${esc(P0.rpm)}</b><span>${esc(P0.rpm_detalle || '')}</span></div><div class="stat"><span>Duración ideal</span><b style="font-size:20px">${esc(P0.duracion || '')}</b><span>Más largo = más RPM, pero más caracteres de voz</span></div></div>` : ''}
+        ${P0.por_que ? `<p class="small" style="margin:14px 0 0"><b>Por qué:</b> <span class="muted">${esc(P0.por_que)}</span></p>` : ''}
+        ${P0.voz ? `<p class="small" style="margin:8px 0 0"><b>Voz:</b> <span class="muted">${esc(P0.voz)}</span></p>` : ''}
+        ${P0.musica ? `<p class="small" style="margin:8px 0 0"><b>Música:</b> <span class="muted">${esc(P0.musica)}</span></p>` : ''}
+        ${P0.riesgo ? `<div class="alert" style="margin:12px 0 0;background:color-mix(in srgb, var(--warn) 10%, transparent);color:var(--text);border-color:color-mix(in srgb, var(--warn) 30%, transparent)">⚠ ${esc(P0.riesgo)}</div>` : ''}
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+        <div class="grid">
+          <div class="f"><label>Nombre del canal</label><input type="text" id="nName" value="${esc(name)}" placeholder="p. ej. ${esc((P0.nombres || [])[0] || 'Deep Ocean Stories')}">
+            ${(P0.nombres || []).length ? `<div class="row" style="gap:6px;margin-top:4px">${P0.nombres.map(n => `<button class="btn sm ghost" style="border:1px solid var(--line2)" onclick="$('#nName').value='${esc(n).replace(/'/g, "\\'")}'">${esc(n)}</button>`).join('')}</div><span class="hint">Ideas de nombre: comprueba en YouTube que no exista ya.</span>` : ''}</div>
+          ${S.newPreset === 'general' ? `<div class="f"><label>Temática (en inglés, la usa el GPT)</label><input type="text" id="nNiche" placeholder="deep sea creatures and ocean mysteries"></div>` : ''}
+          <div class="f"><label>Idioma de los vídeos</label><select id="nLang">${Object.entries(S.set.idiomas || { en: 'English' }).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><span class="hint">Las cifras de RPM son de audiencias en inglés; en otros idiomas suelen ser más bajas.</span></div>
+          <div class="row"><span class="spacer"></span><button class="btn ghost" onclick="history.back()">Cancelar</button><button class="btn primary" onclick="createChannel(this)">Crear canal</button></div>
+        </div>
+      </div>
+    </div>
+    <p class="small dim" style="margin-top:14px">RPM: estimación pública de lo que paga YouTube por cada 1.000 visualizaciones según nicho y duración. Varía mucho por país y temporada; úsalo solo para comparar. No incluyo nichos que viven de material ajeno (bodycam, dashcam, historias de Reddit, resúmenes de series, deportes, videojuegos): YouTube no paga por contenido reutilizado.</p>
+    <div class="note" style="margin-top:12px">¿Vienes de las apps antiguas (una carpeta por canal)? En <a href="#/ajustes">Ajustes</a> puedes importarlas.</div>
+  </div>`;
+}
+function pickPreset(id) { S.newPreset = id; $('#view').classList.add('quiet'); viewNewChannel(); }
+async function createChannel(btn) {
+  const nombre = $('#nName').value.trim();
+  if (!nombre) return toast('Ponle un nombre al canal', 'err');
+  btn.disabled = true;
+  try {
+    const c = await api('/api/channels', { method: 'POST', body: JSON.stringify({ nombre, plantilla: S.newPreset, nicho: $('#nNiche')?.value || '', idioma: $('#nLang').value }) });
+    await loadChans(); toast('Canal creado'); go(`#/c/${c.id}/ajustes`);
+  } catch (e) { toast(e.message, 'err'); btn.disabled = false; }
+}
+
+/* ================= ajustes globales ================= */
+async function viewSettings() {
+  const s = S.set = await api('/api/settings');
+  S.sounds = S.sounds || await api('/api/sounds').catch(() => []);
+  applyTheme(); drawRail();
+  const key = (k, label, hint, link) => `<div class="f"><label>${label} ${s[k].set ? `<span class="badge ok">Guardada ···${esc(s[k].end)}</span>` : '<span class="badge">Sin poner</span>'}</label>
+    <div class="row" style="flex-wrap:nowrap"><input type="password" id="k-${k}" placeholder="${s[k].set ? 'Pega una nueva para cambiarla' : 'Pega aquí la clave'}" autocomplete="off"><button class="btn" onclick="saveKey('${k}')">Guardar</button></div>
+    <span class="hint">${hint} <a href="${link}" target="_blank">Conseguir clave →</a></span></div>`;
+  $('#view').innerHTML = `<div class="eyebrow">Para todos los canales</div><h1 style="margin-top:6px">Ajustes</h1>
+    <p class="sub">Lo que configuras aquí sirve para todos tus canales. Lo de cada canal (voz, estilo, calendario…) está en la pestaña Ajustes de ese canal.</p>
+    ${s.ffmpeg === false ? '<div class="alert" style="margin-top:16px">⚠ No encuentro ffmpeg, que hace falta para montar los vídeos. Vuelve a ejecutar el instalador y reinicia la app.</div>' : ''}
+    <div class="grid cols-2" style="margin-top:22px; align-items:start">
+      <div>
+        <div class="card"><h2>Voz e imágenes</h2><div class="grid">
+          ${key('elevenlabs_key', 'ElevenLabs (voz)', 'La única de pago. En elevenlabs.io: tu perfil → API Keys.', 'https://elevenlabs.io/app/settings/api-keys')}
+          <div id="elInfo" class="small muted"></div>
+          ${key('pexels_key', 'Pexels (vídeos y fotos gratis)', 'Gratis. Recomendada: da mucho vídeo real.', 'https://www.pexels.com/api/')}
+          ${key('pixabay_key', 'Pixabay (vídeos y fotos gratis)', 'Gratis. Más variedad de material.', 'https://pixabay.com/api/docs/')}
+          <p class="small dim" style="margin:0">NASA, Wikimedia Commons y The Met no necesitan clave.</p>
+        </div></div>
+        <div class="card"><h2>YouTube</h2>
+          <p class="small muted" style="margin-top:0">Para subir y programar desde la app y ver estadísticas necesitas <b>una</b> credencial de Google Cloud (gratis). La guía de instalación explica cómo crearla paso a paso. Después conectas cada canal en sus ajustes.</p>
+          ${s.google_client_secret ? '<div class="row"><span class="badge ok">✓ Credencial de Google guardada</span><span class="spacer"></span><label class="btn sm ghost">Cambiar<input type="file" accept=".json,application/json" hidden onchange="uploadSecret(this)"></label></div>'
+            : '<label class="btn primary">Subir el archivo JSON de Google<input type="file" accept=".json,application/json" hidden onchange="uploadSecret(this)"></label>'}
+        </div>
+      </div>
+      <div>
+        <div class="card"><h2>Apariencia</h2><div class="grid">
+          <div class="f"><label>Tema</label><div class="seg">${[['oscuro', 'Oscuro'], ['claro', 'Claro']].map(([v, l]) => `<button class="${s.tema === v ? 'on' : ''}" onclick="saveSet({tema:'${v}'}).then(viewSettings)">${l}</button>`).join('')}</div></div>
+          <div class="f"><label>Color de acento</label><div class="row"><div class="swatches">${PALETTE.map(c => `<button class="sw ${s.acento === c ? 'on' : ''}" style="--s:${c}" onclick="saveSet({acento:'${c}'}).then(viewSettings)"></button>`).join('')}</div><input type="color" value="${esc(s.acento)}" onchange="saveSet({acento:this.value}).then(viewSettings)" title="Otro color"></div></div>
+        </div></div>
+        <div class="card"><h2>Aviso al terminar</h2><div class="f"><label>Sonido cuando un vídeo termina de producirse</label>
+          <div class="row" style="flex-wrap:nowrap"><select id="sndSel" onchange="saveSet({sonido_fin:this.value}); this.value && api('/api/sounds/' + this.value, {method:'POST'})">
+            <option value="" ${!s.sonido_fin ? 'selected' : ''}>Sin sonido</option>${(S.sounds || []).map(n => `<option value="${n}" ${s.sonido_fin === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+          <button class="btn" title="Escuchar" onclick="$('#sndSel').value && api('/api/sounds/' + $('#sndSel').value, {method:'POST'})">▶</button></div>
+          <span class="hint">Suena en el ordenador aunque tengas el navegador cerrado o estés en otra app. Si algo falla, suena un aviso distinto (Basso).</span></div></div>
+        <div class="card"><h2>Calidad y rendimiento</h2><div class="grid">
+          <div class="f"><label>Velocidad de montaje</label><select onchange="saveSet({x264_preset:this.value})">${[['ultrafast', 'Muy rápido (archivo más grande)'], ['veryfast', 'Rápido (recomendado)'], ['fast', 'Equilibrado'], ['medium', 'Lento (archivo más pequeño)']].map(([v, l]) => `<option value="${v}" ${s.x264_preset === v ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="hint">Cuánto tarda el ordenador en montar cada vídeo. La calidad visible es la misma; solo cambia el tamaño del archivo.</span></div>
+          ${toggle(`<input type="checkbox" ${s.zoom_suave ? 'checked' : ''} onchange="saveSet({zoom_suave:this.checked})">`, 'Movimiento extra suave en las fotos', 'El zoom lento sobre las fotos se ve más fluido, pero el montaje tarda algo más.')}
+          ${toggle(`<input type="checkbox" ${s.guardar_temporales ? 'checked' : ''} onchange="saveSet({guardar_temporales:this.checked})">`, 'Conservar archivos intermedios', 'Guarda cada plano suelto tras terminar el vídeo. Solo sirve para depurar problemas y ocupa varios GB por vídeo.')}
+          ${toggle(`<input type="checkbox" ${s.whisper ? 'checked' : ''} onchange="saveSet({whisper:this.checked})">`, 'Archivo de subtítulos ultrapreciso (Whisper)', 'Escucha la voz para sincronizar al milisegundo el archivo .srt de YouTube. Con ElevenLabs no hace falta: ya viene sincronizado. Requiere instalar Whisper aparte.')}
+          <div class="cols-2 grid"><div class="f"><label>Duración máxima de los 3 Shorts del vídeo largo (s)</label><input type="number" min="15" max="179" value="${s.short_max_segundos}" onchange="saveSet({short_max_segundos:+this.value})"><span class="hint">Se cortan siempre al final de una frase. 58 = Short clásico de menos de un minuto.</span></div>
+          <div class="f"><label>Duración máxima de un Short suelto (s)</label><input type="number" min="15" max="179" value="${s.solo_shorts_max_segundos}" onchange="saveSet({solo_shorts_max_segundos:+this.value})"><span class="hint">YouTube admite Shorts de hasta 3 minutos (179 s).</span></div></div>
+        </div></div>
+        <div class="card"><h2>Versión</h2><p class="small muted" style="margin:0">Canal Central <b>${esc(s.version || 'desarrollo')}</b>. Cuando haya una versión nueva, la app te avisa y la instalas con un clic.</p></div>
+      </div>
+    </div>`;
+  if (s.elevenlabs_key.set) loadElInfo();
+}
+async function loadElInfo() {
+  const el = $('#elInfo'); if (!el) return;
+  el.textContent = 'Comprobando la clave…';
+  const r = await api('/api/elevenlabs').catch(e => ({ ok: false, error: e.message }));
+  S.voices = r.voices || [];
+  el.innerHTML = r.ok ? `<span class="badge ok">✓ Clave válida</span> ${r.limit ? `Este mes: <b style="color:var(--text)">${fmtN(r.used)}</b> de ${fmtN(r.limit)} caracteres (${Math.round(100 * r.used / r.limit)} %)${r.reset ? ' · se renueva el ' + new Date(r.reset * 1000).toLocaleDateString('es-ES') : ''}` : ''}`
+    : `<span class="badge err">No funciona</span> ${esc(r.error || '')}`;
+}
+async function saveSet(obj) { S.set = { ...S.set, ...(await api('/api/settings', { method: 'PUT', body: JSON.stringify(obj) })) }; applyTheme(); toast('Guardado'); }
+async function saveKey(k) { const v = $('#k-' + k).value.trim(); if (!v) return toast('Pega la clave primero', 'err'); await saveSet({ [k]: v }); viewSettings(); }
+async function uploadSecret(input) {
+  const f = input.files[0]; if (!f) return;
+  try { await api('/api/settings/google', { method: 'POST', body: JSON.stringify({ json_text: await f.text() }) }); toast('Credencial de Google guardada'); viewSettings(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+/* ================= canal ================= */
+const TABS = [['videos', 'Vídeos'], ['stats', 'Estadísticas'], ['yt', 'En YouTube'], ['gpt', 'GPT'], ['estilo', 'Estilo'], ['ajustes', 'Ajustes del canal']];
+function viewChannel() {
+  const c = S.ch, yt = c.youtube_estado || {};
+  $('#view').innerHTML = `<div class="chead">
+      ${avatar({ nombre: c.nombre, color: c.color, miniatura: c.youtube?.miniatura })}
+      <div style="flex:1;min-width:240px"><div class="eyebrow">${esc(c.nicho || 'Canal')}</div><h1 style="margin-top:4px">${esc(c.nombre)}</h1></div>
+      <span class="ytpill ${yt.authorized ? 'on' : ''}"><i></i>${yt.authorized ? esc(c.youtube?.titulo || 'YouTube conectado') : 'YouTube sin conectar'}</span>
+    </div>
+    <div class="tabs">${TABS.map(([id, l]) => `<button class="tab ${S.tab === id ? 'on' : ''}" onclick="go('#/c/${S.cid}/${id}')">${l}</button>`).join('')}</div>
+    <div id="tabview"></div>`;
+  ({ videos: tabVideos, stats: tabStats, yt: tabYt, gpt: tabGpt, estilo: tabStyle, ajustes: tabConfig }[S.tab] || tabVideos)();
+}
+
+/* ---------- vídeos ---------- */
+async function tabVideos() {
+  $('#tabview').innerHTML = `<div class="vids"><div class="vlist">
+      <button class="btn primary block" onclick="go('#/c/${S.cid}/videos')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nuevo vídeo</button>
+      <div class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" id="q" placeholder="Buscar vídeos…" oninput="drawList()"></div>
+      <div class="plist" id="plist"></div></div><div id="detail"></div></div>`;
+  await loadList();
+  if (S.pid && S.projects.some(p => p.id === S.pid)) { viewProject(true); S.timer = setInterval(() => viewProject(false), 2500); }
+  else { S.pid = null; drawList(); viewNew(); }
+}
+async function loadList() {
+  S.projects = await api(P('/projects')).catch(() => []);
+  S.running = S.running || {}; S.running[S.cid] = S.projects.some(p => p.running);
+  drawList(); drawRail();
+}
+function statusOf(p) {
+  if (p.error) return ['err', 'Error'];
+  if (p.running) return ['gold', `${p.step || 'Produciendo'} · ${p.progress || 0}%`];
+  if (p.paused && !p.done) return ['blue', `En pausa${p.step ? ' · ' + p.step : ''}`];
+  if (p.publication === 'published') return ['ok', 'Publicado'];
+  if (p.publication === 'scheduled' || p.uploaded) return ['gold', 'Programado' + (p.publish_at ? ' · ' + fmtShort(p.publish_at) : '')];
+  if (p.done) return ['blue', 'Listo para publicar'];
+  return ['', 'Sin terminar'];
+}
+function drawList() {
+  const el = $('#plist'); if (!el) return;
+  const q = ($('#q')?.value || '').toLowerCase();
+  const items = S.projects.filter(p => !q || p.title.toLowerCase().includes(q));
+  const card = p => { const [k, t] = statusOf(p); return `<div class="proj ${p.id === S.pid ? 'sel' : ''} ${p.archived ? 'arch' : ''}" onclick="go('#/c/${S.cid}/videos/${p.id}')">
+      <div class="t">${p.kind === 'shorts' ? '<span class="badge" style="height:18px;margin-right:4px">Shorts</span>' : ''}${esc(p.title)}</div>
+      <div class="s"><span class="badge ${k}">${esc(t)}</span>${p.running ? `<div class="mini"><i style="width:${p.progress || 0}%"></i></div>` : ''}</div></div>`; };
+  const active = items.filter(p => !p.archived), arch = items.filter(p => p.archived);
+  const showArch = S.showArch || (q && arch.length) || arch.some(p => p.id === S.pid);
+  el.innerHTML = (active.map(card).join('') || `<div class="empty">${q ? 'Sin resultados' : 'Tus vídeos aparecerán aquí'}</div>`)
+    + (arch.length ? `<button class="arch-toggle" onclick="S.showArch=!S.showArch;drawList()">${showArch ? '▾' : '▸'} Archivados (${arch.length})</button>${showArch ? arch.map(card).join('') : ''}` : '');
+}
+
+/* nuevo vídeo */
+function viewNew() {
+  const draft = S.draft[S.cid] || '', has = draft.trim().length > 0, c = S.ch;
+  S.tts = S.tts || c.voz.proveedor;
+  $('#detail').innerHTML = `
+    <div><div class="eyebrow">Nuevo vídeo</div><h1 style="margin-top:4px;font-size:24px">Pega el guion de tu GPT</h1>
+    <div class="sub" id="newSub">${S.mode === 'shorts' ? 'Solo Shorts: cada sección del guion se convierte en un Short vertical independiente.' : 'La app genera la voz, busca el material, monta el vídeo y prepara 3 Shorts.'}</div></div>
+    <div class="howto">
+      <div><b>1 · Pide el tema</b>En tu GPT «Guionista de ${esc(c.nombre)}». ¿Aún no lo tienes? Pestaña <a href="#/c/${S.cid}/gpt">GPT</a>.</div>
+      <div><b>2 · Revisa y retoca</b>Cambia alguna frase: tu toque personal protege el canal.</div>
+      <div><b>3 · Produce</b>Unos 20-30 min. Puedes seguir usando el ordenador.</div>
+    </div>
+    <div class="grid" style="grid-template-columns: minmax(0,1fr) 270px; align-items:start">
+      <textarea class="editor" id="script" spellcheck="false" placeholder="TITLE: …&#10;THUMBNAIL_TEXT: …&#10;TAGS: …&#10;DESCRIPTION:&#10;…&#10;&#10;## SECTION: …&#10;IMAGES: …; …; …&#10;SHORT: yes&#10;[VISUAL: …]&#10;Narración…">${esc(draft)}</textarea>
+      <div class="card" style="position:sticky; top:0">
+        <h2>Formato</h2>
+        <div class="seg" id="segMode">${[['long', 'Vídeo + 3 Shorts'], ['shorts', 'Solo Shorts']].map(([v, l]) => `<button data-v="${v}" class="${S.mode === v ? 'on' : ''}" onclick="setMode('${v}')">${l}</button>`).join('')}</div>
+        <h2 style="margin-top:18px">Voz</h2>
+        <div class="seg" id="segTts">${[['elevenlabs', 'ElevenLabs'], ['kokoro', 'Kokoro'], ['prueba', 'Prueba']].map(([v, l]) => `<button data-v="${v}" class="${S.tts === v ? 'on' : ''}" onclick="setTts('${v}')">${l}</button>`).join('')}</div>
+        <p class="muted small" id="ttsHint" style="margin:10px 0 16px">${ttsHint()}</p>
+        <div class="grid">
+          <button class="btn block" onclick="doPreview()" ${has ? '' : 'disabled'} id="bPrev">Revisar guion</button>
+          <button class="btn primary block" onclick="produce()" ${has ? '' : 'disabled'} id="bProd">${S.mode === 'shorts' ? 'Producir Shorts' : 'Producir vídeo'}</button>
+          <div class="muted small" style="text-align:center"><span class="kbd">⌘</span> <span class="kbd">↵</span> para producir</div>
+        </div>
+      </div>
+    </div>
+    <div id="prev"></div>`;
+  const ta = $('#script');
+  ta.addEventListener('input', () => {
+    S.draft[S.cid] = ta.value; try { localStorage.setItem('cc-draft', JSON.stringify(S.draft)); } catch (e) {}
+    const ok = ta.value.trim().length > 0; $('#bPrev').disabled = !ok; $('#bProd').disabled = !ok;
+    clearTimeout(S.pt); S.pt = setTimeout(() => ok && doPreview(true), 700);
+  });
+  ta.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') produce(); });
+  if (has) doPreview(true);
+}
+function ttsHint() { return { elevenlabs: 'Voz principal del canal. Gasta 1 crédito por carácter.', kokoro: 'Gratis y local (se instala desde Ajustes del canal). Menos natural.', prueba: 'Sin voz real: para probar el montaje sin gastar créditos.' }[S.tts] || ''; }
+function setMode(v) {
+  S.mode = v; try { localStorage.setItem('cc-mode', v); } catch (e) {}
+  document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('#bProd').textContent = v === 'shorts' ? 'Producir Shorts' : 'Producir vídeo';
+  $('#newSub').textContent = v === 'shorts' ? 'Solo Shorts: cada sección del guion se convierte en un Short vertical independiente.' : 'La app genera la voz, busca el material, monta el vídeo y prepara 3 Shorts.';
+  if ($('#script').value.trim()) doPreview(true);
+}
+function setTts(v) { S.tts = v; document.querySelectorAll('#segTts button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); $('#ttsHint').textContent = ttsHint(); }
+async function doPreview(silent) {
+  try {
+    const p = await api('/api/preview', { method: 'POST', body: JSON.stringify({ script: $('#script').value }) });
+    const dup = p.sections.length !== new Set(p.sections.map(s => s.title)).size;
+    if ((p.format || '').startsWith('short') && S.mode !== 'shorts') setMode('shorts');
+    const only = S.mode === 'shorts';
+    $('#prev').innerHTML = `<div class="card" style="margin-top:16px">
+      <div class="row"><h2 style="margin:0">${esc(p.title)}</h2><span class="spacer"></span>${only ? `<span class="badge ok">${p.sections.length} Shorts sueltos</span>` : p.shorts === 3 ? '<span class="badge ok">3 Shorts</span>' : `<span class="badge gold">${p.shorts} Shorts marcados</span>`}</div>
+      <div class="grid cols-4" style="margin-top:14px">
+        <div class="stat"><b>${p.sections.length}</b><span>${only ? 'Shorts' : 'secciones'}</span></div>
+        <div class="stat"><b>${only ? '~' + Math.round(p.est_seconds.reduce((a, b) => a + b, 0) / Math.max(1, p.sections.length)) + ' s' : '~' + p.est_minutes + ' min'}</b><span>${only ? 'de media cada uno' : 'duración estimada'}</span></div>
+        <div class="stat"><b>${p.words.toLocaleString('es')}</b><span>palabras</span></div>
+        <div class="stat"><b>${p.chars.toLocaleString('es')}</b><span>caracteres de voz</span></div>
+      </div>
+      ${dup ? '<div class="alert" style="margin-top:12px">Hay secciones con el mismo título. Solo se usará la primera.</div>' : ''}
+      <div class="sections">${p.sections.map((s, i) => `<div class="sec"><span class="n">${String(i + 1).padStart(2, '0')}</span>
+        <div><div>${esc(s.title)}</div><div class="q" title="${esc(s.image_queries.join(' · '))}">${esc(s.image_queries.join(' · '))}</div></div>
+        <div class="row" style="gap:6px">${only ? `<span class="badge ${p.est_seconds[i] > 90 ? 'gold' : ''}">~${p.est_seconds[i]} s</span>` : s.is_short ? '<span class="badge gold">Short</span>' : ''}<span class="badge">${s.chars.toLocaleString('es')}</span></div></div>`).join('')}</div>
+    </div>`;
+  } catch (e) { if (!silent) toast(e.message, 'err'); else $('#prev').innerHTML = `<div class="alert" style="margin-top:16px">${esc(e.message)}</div>`; }
+}
+async function produce() {
+  if (!$('#script').value.trim()) return;
+  try {
+    const r = await api(P('/projects'), { method: 'POST', body: JSON.stringify({ script: $('#script').value, tts: S.tts, mode: S.mode }) });
+    delete S.draft[S.cid]; try { localStorage.setItem('cc-draft', JSON.stringify(S.draft)); } catch (e) {}
+    toast('Producción iniciada'); go(`#/c/${S.cid}/videos/${r.id}`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* proyecto */
+async function viewProject(full) {
+  if (!S.pid || !$('#detail')) return;
+  let p;
+  try { p = await api(P(`/projects/${encodeURIComponent(S.pid)}`)); } catch (e) { return; }
+  const live = p.running || p.uploading;
+  if (S.running && !!S.running[S.cid] !== !!p.running) { S.running[S.cid] = !!p.running; drawRail(); }
+  const sig = `${(p.excluded || []).join(',')}|${p.running}|${p.uploading}|${p.done}|${p.error}|${!!p.exported}|${!!p.youtube}|${S.ptab}|${p.publication?.state}|${S.editCal}|${p.archived}|${p.paused}`;
+  if (!full && sig === S.lastSig) { updateProgress(p); return; }
+  const wasLive = S.lastSig.split('|').slice(1, 3).includes('true');
+  S.lastSig = sig; S.p = p;
+  if (wasLive && !live) { loadList(); if (p.done && !p.uploading) toast('¡Vídeo terminado!'); }
+  if (!live) clearInterval(S.timer);
+  const m = p.meta, pid = encodeURIComponent(S.pid);
+  const f = path => `/api/channels/${S.cid}/files/${pid}/subida/${path}`;
+  const title = m?.title || S.projects.find(x => x.id === S.pid)?.title || S.pid;
+  const pub = p.publication?.state || null;
+  const [k, t] = statusOf({ ...p, uploaded: !!p.youtube, publication: pub, publish_at: m?.schedule?.items?.[0]?.iso });
+  let html = `<div class="row" style="align-items:flex-start">
+      <div style="flex:1; min-width:260px"><div class="row" style="gap:8px"><span class="badge ${k}" id="hbadge">${esc(t)}</span>${m ? `<span class="badge">${esc(m.duration)}</span>` : ''}</div>
+        <h1 style="margin-top:10px;font-size:24px">${esc(title)}</h1>
+        ${p.exported ? `<div class="sub small">Guardado en <span style="color:var(--text)">${esc(p.exported)}</span></div>` : ''}
+        ${p.done ? `<div class="row" style="margin-top:12px"><span class="muted small">Estado</span><div class="seg">${[[null, 'Pendiente'], ['scheduled', 'Programado'], ['published', 'Publicado']].map(([v, l]) => `<button class="${pub === v ? 'on' : ''}" onclick="setStatus(${v ? `'${v}'` : 'null'})">${l}</button>`).join('')}</div></div>` : ''}</div>
+      <div class="row">
+        ${p.running ? `<button class="btn" onclick="pauseJob(this)" title="Se detiene en el paso actual. Al reanudar, aprovecha la voz y los planos ya hechos.">⏸ Pausar</button>`
+          : !p.done && (p.paused || p.step) ? `<button class="btn primary" onclick="rerun(true)">▶ Reanudar</button>`
+          : `<button class="btn ghost" title="Volver a producir (reaprovecha la voz)" onclick="rerun()">↻ Volver a producir</button>`}
+        <button class="btn" onclick="api(P('/projects/${pid}/open'),{method:'POST'})">Abrir carpeta</button>
+        <button class="btn ghost" onclick="archiveProject(${!p.archived})" ${p.running ? 'disabled' : ''}>${p.archived ? 'Desarchivar' : 'Archivar'}</button>
+        <button class="btn ghost danger" onclick="deleteProject(this)" ${p.running ? 'disabled' : ''} title="Lo mueve a la Papelera">Eliminar</button>
+        ${p.done ? `<button class="btn primary" onclick="exportProject(this)">${p.exported ? 'Guardar de nuevo' : 'Guardar en carpeta'}</button>` : ''}
+      </div></div>`;
+  if (live || !p.done) {
+    const cur = STEPS.indexOf(p.step);
+    html += `<div class="card" style="margin-top:22px">
+      ${p.error ? `<div class="alert">⚠ ${esc(p.error)}</div>` : ''}
+      ${p.uploading ? '' : `<div class="steps">${STEPS.map((s, i) => `<div class="step ${i < cur || p.done ? 'done' : i === cur && p.running ? 'now' : ''}"><i>${i < cur || p.done ? '✓' : i + 1}</i>${s}</div>`).join('')}</div>`}
+      <div class="bar"><div id="pbar" style="width:${p.uploading ? 100 : p.progress || 0}%"></div></div>
+      <div class="row small muted" style="margin-top:8px"><span id="pstep">${esc(live ? (p.log || []).slice(-1)[0]?.replace(/^\[.*?\]\s*/, '') || '' : p.paused ? 'En pausa: pulsa «Reanudar» para seguir donde lo dejaste' : 'Detenido')}</span><span class="spacer"></span><span id="ppct">${p.uploading ? '' : (p.progress || 0) + '%'}</span></div>
+      <details class="log" ${p.error ? 'open' : ''}><summary>Ver registro ▾</summary><pre class="log" id="log">${esc((p.log || []).slice(-80).join('\n'))}</pre></details>
+    </div>`;
+  }
+  if (p.done && m) {
+    const shorts = m.shorts || [], only = m.kind === 'shorts';
+    if (only && (S.ptab === 'video' || S.ptab === 'thumb')) S.ptab = 'shorts';
+    html += `<div class="tabs" style="margin-top:22px">${(only ? [['shorts', `Shorts<span class="badge">${shorts.length}</span>`], ['publish', 'Publicar']] : [['video', 'Vídeo'], ['shorts', `Shorts<span class="badge">${shorts.length}</span>`], ['thumb', 'Miniatura'], ['publish', 'Publicar']]).map(([id, l]) => `<button class="tab ${S.ptab === id ? 'on' : ''}" onclick="setPTab('${id}')">${l}</button>`).join('')}</div><div id="ptab"></div>`;
+  }
+  const det = $('#detail'); det.classList.toggle('quiet', !full && !!det.innerHTML); det.innerHTML = html;
+  const log = $('#log'); if (log) log.scrollTop = log.scrollHeight;
+  if (p.done && m) drawPTab(m, f, p);
+}
+function updateProgress(p) {
+  const bar = $('#pbar'); if (bar && !p.uploading) bar.style.width = (p.progress || 0) + '%';
+  const pct = $('#ppct'); if (pct && !p.uploading) pct.textContent = (p.progress || 0) + '%';
+  const st = $('#pstep'); if (st) st.textContent = (p.log || []).slice(-1)[0]?.replace(/^\[.*?\]\s*/, '') || '';
+  const log = $('#log'); if (log) { const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 20; log.textContent = (p.log || []).slice(-80).join('\n'); if (atEnd) log.scrollTop = log.scrollHeight; }
+  const hb = $('#hbadge'); if (hb && p.running) hb.textContent = `${p.step || 'Produciendo'} · ${p.progress || 0}%`;
+  const step = STEPS.indexOf(p.step);
+  document.querySelectorAll('.step').forEach((el, i) => { el.className = `step ${i < step ? 'done' : i === step ? 'now' : ''}`; el.querySelector('i').textContent = i < step ? '✓' : i + 1; });
+  const item = S.projects.find(x => x.id === S.pid);
+  if (item) { item.progress = p.progress; item.step = p.step; drawList(); }
+}
+async function setPTab(t) { S.ptab = t; if (t === 'publish') await loadCal(); viewProject(true); }
+function seek(sec) { const v = $('#mainVideo'); if (v) { v.currentTime = sec; v.play(); } }
+const toSec = ts => ts.split(':').reduce((a, b) => a * 60 + Number(b), 0);
+function drawPTab(m, f, p) {
+  const el = $('#ptab'); if (!el) return;
+  if (S.ptab === 'video') {
+    el.innerHTML = `<div class="grid" style="grid-template-columns: minmax(0,1fr) 280px; align-items:start">
+      <div class="player"><video id="mainVideo" controls preload="metadata" src="${f('video.mp4')}"></video></div>
+      <div class="card"><h2>Capítulos</h2><div class="chapters">${(m.sections || []).map(s => `<div class="chap" onclick="seek(${toSec(s.start)})"><code>${esc(s.start)}</code><span>${esc(s.title)}</span></div>`).join('')}</div></div></div>`;
+  } else if (S.ptab === 'shorts') {
+    el.innerHTML = `<div class="grid cols-3">${(m.shorts || []).map((s, i) => `<div class="card short" style="padding:12px">
+      <div class="player ${(p.excluded || []).includes(i + 1) ? 'off' : ''}"><video controls preload="metadata" src="${f(s.file)}"></video></div>
+      ${p.youtube?.shorts?.[i] ? '<div class="small" style="margin-top:10px"><span class="badge ok">Ya subido a YouTube</span></div>'
+        : `<label class="check" style="margin-top:12px"><input type="checkbox" ${(p.excluded || []).includes(i + 1) ? '' : 'checked'} onchange="setShortUpload(${i + 1}, this.checked)"> <b>Subir este Short</b></label>${(p.excluded || []).includes(i + 1) ? '<div class="small dim" style="margin-top:4px">No se subirá ni ocupará día en el calendario.</div>' : ''}`}
+      <div class="field" style="margin:12px 0 0"><div class="lab">Título ${copyBtn('s-' + i, 'Título copiado')}</div><div class="val" id="s-${i}">${esc(s.title)}</div></div>
+      ${m.kind === 'shorts' ? `<div class="field" style="margin:10px 0 0"><div class="lab">Descripción ${copyBtn('sd-' + i, 'Descripción copiada')}</div><div class="val" id="sd-${i}" style="max-height:140px">${esc(s.description || '')}</div></div>
+      <div class="muted small" style="margin-top:8px">${esc(s.duration || '')}${m.schedule?.items?.[i] ? ' · ' + esc(m.schedule.items[i].local) : ''}</div>` : ''}</div>`).join('')}</div>
+      <p class="muted small" style="margin-top:14px">Al subir cada Short, añade el vídeo largo como «Vídeo relacionado» para llevar espectadores hacia él.</p>`;
+  } else if (S.ptab === 'thumb') {
+    const pr = m.thumbnail_prompts || [];
+    el.innerHTML = `<div class="grid" style="grid-template-columns: 320px minmax(0,1fr); align-items:start">
+      <div class="card"><h2>Tu miniatura</h2>
+        <img src="${f('miniatura.jpg')}?t=${Date.now() >> 12}" style="width:100%;border-radius:10px;display:block" onerror="this.outerHTML='<div class=&quot;stat&quot; style=&quot;aspect-ratio:16/9;display:grid;place-items:center;text-align:center&quot;><span>Aún no hay miniatura.<br>Guárdala como <b>miniatura.jpg</b> en la carpeta.</span></div>'">
+        <p class="muted small">Genera 2-3 en ChatGPT y quédate con la que mejor se lea en pequeño. Después pulsa «Abrir carpeta» y guárdala como <b>miniatura.jpg</b>.</p></div>
+      <div class="grid"><div class="note">ChatGPT a veces escribe mal el texto de una imagen. Si pasa, pídele «regenera la imagen con el texto exactamente: …» o genera la imagen y añade tú el texto en Canva.</div>${pr.map((t, i) => `<div class="card"><div class="row" style="margin-bottom:8px"><b>${esc(t.name)}</b><span class="spacer"></span>${copyBtn('tp-' + i, 'Prompt copiado')}</div><div class="field" style="margin:0"><div class="val" id="tp-${i}" style="max-height:140px;font-size:12.5px">${esc(t.prompt)}</div></div></div>`).join('') || '<div class="card muted">Vuelve a producir el vídeo para generar los prompts.</div>'}</div></div>`;
+  } else {
+    const sc = m.schedule, pub = p.publication?.state || null, yt = S.ch.youtube_estado || {};
+    el.innerHTML = `<div class="grid cols-2" style="align-items:start"><div>
+      ${sc ? `<div class="card"><div class="row" style="margin-bottom:12px"><h2 style="margin:0">Calendario</h2><span class="spacer"></span>${S.editCal ? '' : `<button class="btn sm ghost" onclick="editCal(true)">✎ Editar fechas</button>${p.youtube || pub ? '' : '<button class="btn sm ghost" onclick="reschedule(this)" title="Recalcula la fecha sin pisar a otros vídeos">↻ Otro hueco</button>'}`}</div>
+        ${!p.youtube && !pub && new Date(sc.items[0].iso) < new Date() ? '<div class="alert">La fecha de este calendario ya ha pasado. Pulsa «Otro hueco» para recalcularla.</div>' : ''}
+        ${sc.note ? `<p class="small" style="margin:0 0 8px;color:${sc.note.startsWith('Ojo') ? 'var(--err)' : 'var(--muted)'}">${esc(sc.note)}</p>` : ''}
+        <div class="tl">${sc.items.map((r, i) => `<div class="tl-item ${i === 0 && m.kind !== 'shorts' ? 'main' : ''} ${(p.excluded || []).includes(m.kind === 'shorts' ? i + 1 : i) ? 'skip' : ''}"><i>${i === 0 && m.kind !== 'shorts' ? '▶' : '⚡'}</i><div><b>${esc(r.what)}</b><div class="muted small">${(p.excluded || []).includes(m.kind === 'shorts' ? i + 1 : i) ? 'No se sube' : esc(r.us)}</div></div><div class="when">${S.editCal ? `<input type="datetime-local" class="cal-input" value="${toLocalInput(r.iso)}">` : `<b>${esc(r.local)}</b>`}</div></div>`).join('')}</div>
+        ${S.editCal ? `<div class="row" style="margin:10px 0 4px"><span class="muted small">Pon las horas que programaste en YouTube.</span><span class="spacer"></span><button class="btn sm ghost" onclick="editCal(false)">Cancelar</button><button class="btn sm primary" onclick="saveCal()">Guardar fechas</button></div>` : ''}
+        ${S.cal && S.cal.length ? `<details class="log"><summary>Ver todo lo programado en el canal (${S.cal.length}) ▾</summary><div class="sections">${S.cal.map(c => `<div class="sec" style="grid-template-columns:1fr auto"><div><div>${esc(c.title)}</div><div class="q">${esc(c.what)}</div></div><span class="badge">${fmtShort(c.iso)}</span></div>`).join('')}</div></details>` : ''}
+        <p class="muted small" style="margin-bottom:0;${pub ? 'display:none' : ''}">Súbelo todo como privado antes del <b style="color:var(--text)">${esc(sc.upload_by)}</b> y programa cada pieza a su hora.</p></div>
+        <div class="card"><h2>Consejos</h2><ul class="muted small" style="margin:0;padding-left:18px">${sc.tips.map(t => `<li style="margin-bottom:6px">${esc(t)}</li>`).join('')}</ul></div>` : ''}
+      <div class="card"><h2>Subir a YouTube</h2>
+        ${p.youtube ? (p.youtube.video ? `<p>✓ Subido: <a href="https://youtu.be/${p.youtube.video}" target="_blank">youtu.be/${p.youtube.video}</a></p>` : `<p>✓ Subidos: ${(p.youtube.shorts || []).map((id, i) => id ? `<a href="https://youtu.be/${id}" target="_blank">Short ${i + 1}</a>` : '').filter(Boolean).join(' · ')}</p>`) : ''}
+        ${yt.authorized ? `<div class="grid">
+            <select id="privacy" title="Qué hace YouTube con el vídeo al subirlo"><option value="plan">Programar según el calendario</option><option value="private">Privado</option><option value="unlisted">Oculto</option><option value="public">Público ya</option></select>
+            ${sc ? `<div class="up-plan"><div class="small muted" style="margin-bottom:4px">Con «Programar según el calendario» se pondrá esto, sin escribir nada:</div>${sc.items.map((r, i) => (p.excluded || []).includes(m.kind === 'shorts' ? i + 1 : i) ? '' : `<div class="up-plan-row"><span>${esc(r.what)}</span><b>${esc(r.local)}</b></div>`).join('')}</div>` : ''}
+            <div class="row" style="flex-wrap:nowrap"><span class="muted small" style="white-space:nowrap">o una fecha manual para todo</span><input type="datetime-local" id="when"></div>
+            <label class="check" ${m.kind === 'shorts' ? 'style="display:none"' : ''}><input type="checkbox" id="up-shorts" checked> Incluir los Shorts</label>
+            ${toggle('<input type="checkbox" id="synthetic">', 'Marcar como «contenido alterado o sintético»', 'Obligatorio en YouTube si el vídeo muestra personas, lugares o hechos realistas creados con IA. Imágenes de archivo con voz de IA no lo necesitan.')}
+            <button class="btn primary" onclick="upload()" ${p.running || p.uploading ? 'disabled' : ''}>Subir a ${esc(S.ch.youtube?.titulo || 'YouTube')}</button>
+            <p class="muted small" style="margin:0">Mientras Google no audite tu proyecto de API, los vídeos quedan en privado: luego los publicas o programas desde YouTube Studio con un clic.</p></div>`
+          : `<p class="muted small" style="margin:0">Subida manual: arrastra el vídeo a YouTube Studio y copia aquí al lado título, descripción y tags. Para subir desde la app, conecta el canal en <a href="#/c/${S.cid}/ajustes">Ajustes del canal</a>.</p>`}
+      </div></div>
+      ${m.kind === 'shorts' ? `<div class="card">${(m.shorts || []).map((s, i) => `<div class="field"><div class="lab">Short ${i + 1}<span class="spacer"></span>${copyBtn('ps-' + i, 'Título copiado')}${copyBtn('pd-' + i, 'Descripción copiada')}</div><div class="val" id="ps-${i}">${esc(s.title)}</div><div class="val" id="pd-${i}" style="max-height:120px;margin-top:6px">${esc(s.description || '')}</div></div>`).join('')}
+        <div class="field" style="margin:0"><div class="lab">Tags<span class="spacer"></span>${copyBtn('m-tags', 'Tags copiados')}</div><div class="val" id="m-tags">${esc((m.tags || []).join(', '))}</div></div></div>`
+      : `<div class="card">
+        <div class="field"><div class="lab"><span>Título<span class="count">${m.title.length}/100</span></span>${copyBtn('m-title', 'Título copiado')}</div><div class="val" id="m-title">${esc(m.title)}</div></div>
+        <div class="field"><div class="lab"><span>Descripción<span class="count">${m.description.length}/5000</span></span>${copyBtn('m-desc', 'Descripción copiada')}</div><div class="val" id="m-desc" style="max-height:320px">${esc(m.description)}</div></div>
+        <div class="field" style="margin:0"><div class="lab"><span>Tags</span>${copyBtn('m-tags', 'Tags copiados')}</div><div class="val" id="m-tags">${esc((m.tags || []).join(', '))}</div></div></div>`}
+    </div>`;
+  }
+}
+async function setShortUpload(n, upload) {
+  try {
+    await api(P(`/projects/${encodeURIComponent(S.pid)}/shorts/${n}`), { method: 'POST', body: JSON.stringify({ upload }) });
+    toast(upload ? `El Short ${n} se subirá` : `El Short ${n} no se subirá`);
+    S.lastSig = ''; viewProject(true);
+  } catch (e) { toast(e.message, 'err'); viewProject(true); }
+}
+async function setStatus(state) {
+  try { await api(P(`/projects/${encodeURIComponent(S.pid)}/status`), { method: 'POST', body: JSON.stringify({ state }) });
+    toast(state === 'published' ? 'Marcado como publicado' : state === 'scheduled' ? 'Marcado como programado' : 'Vuelve a estar pendiente');
+    await loadList(); viewProject(true); } catch (e) { toast(e.message, 'err'); }
+}
+function editCal(on) { S.editCal = on; viewProject(true); }
+async function saveCal() {
+  const items = [...document.querySelectorAll('.cal-input')].map(i => i.value ? new Date(i.value).toISOString() : null);
+  if (items.some(x => !x)) return toast('Rellena todas las fechas', 'err');
+  try { const sc = await api(P(`/projects/${encodeURIComponent(S.pid)}/schedule`), { method: 'POST', body: JSON.stringify({ items }) });
+    S.editCal = false; const clash = sc.note && sc.note.startsWith('Ojo'); toast(clash ? 'Guardado, pero hay coincidencias' : 'Fechas guardadas', clash ? 'err' : 'ok');
+    await loadList(); await loadCal(); viewProject(true); } catch (e) { toast(e.message, 'err'); }
+}
+async function reschedule(btn) {
+  btn.disabled = true;
+  try { const sc = await api(P(`/projects/${encodeURIComponent(S.pid)}/reschedule`), { method: 'POST' }); toast('Nueva fecha: ' + sc.items[0].local); await loadCal(); viewProject(true); }
+  catch (e) { toast(e.message, 'err'); btn.disabled = false; }
+}
+async function loadCal() { try { S.cal = await api(P('/calendar')); } catch (e) { S.cal = []; } }
+async function archiveProject(on) {
+  try { await api(P(`/projects/${encodeURIComponent(S.pid)}/archive`), { method: 'POST', body: JSON.stringify({ archived: on }) });
+    toast(on ? 'Archivado' : 'Desarchivado'); await loadList(); viewProject(true); } catch (e) { toast(e.message, 'err'); }
+}
+async function deleteProject(btn) {
+  if (!btn.classList.contains('confirm')) {
+    btn.classList.add('confirm'); btn.textContent = '¿Seguro? Pulsa otra vez';
+    setTimeout(() => { if (btn.isConnected) { btn.classList.remove('confirm'); btn.textContent = 'Eliminar'; } }, 4000);
+    return;
+  }
+  btn.disabled = true;
+  try { const r = await api(P(`/projects/${encodeURIComponent(S.pid)}`), { method: 'DELETE' }); toast('Movido a la ' + r.where); go(`#/c/${S.cid}/videos`); }
+  catch (e) { toast(e.message, 'err'); btn.disabled = false; }
+}
+async function pauseJob(btn) {
+  btn.disabled = true; btn.textContent = 'Pausando…';
+  try { await api(P(`/projects/${encodeURIComponent(S.pid)}/pause`), { method: 'POST' }); toast('Pausando: se detiene en unos segundos'); }
+  catch (e) { toast(e.message, 'err'); btn.disabled = false; }
+}
+async function rerun(resume) {
+  try { await api(P(`/projects/${encodeURIComponent(S.pid)}/rerun`), { method: 'POST' }); toast(resume ? 'Producción reanudada' : 'Producción reiniciada'); }
+  catch (e) { return toast(e.message, 'err'); }
+  await loadList(); clearInterval(S.timer); S.lastSig = ''; viewProject(true); S.timer = setInterval(() => viewProject(false), 2500);
+}
+async function exportProject(btn) {
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Guardando…';
+  try { const r = await api(P(`/projects/${encodeURIComponent(S.pid)}/export`), { method: 'POST' }); toast('Guardado en ' + r.path.split('/').slice(-2).join('/')); viewProject(true); }
+  catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = old; }
+}
+async function upload() {
+  const when = $('#when').value, mode = $('#privacy').value;
+  const publish_at = when ? new Date(when).toISOString() : (mode === 'plan' ? 'plan' : null);
+  try {
+    await api(P(`/projects/${encodeURIComponent(S.pid)}/upload`), { method: 'POST', body: JSON.stringify({ privacy: mode === 'plan' ? 'private' : mode, publish_at, shorts: $('#up-shorts').checked, synthetic: $('#synthetic').checked }) });
+    toast('Subida iniciada'); clearInterval(S.timer); S.lastSig = ''; setTimeout(() => { viewProject(true); S.timer = setInterval(() => viewProject(false), 2500); }, 600);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- estadísticas ---------- */
+async function tabStats(refresh) {
+  const el = $('#tabview');
+  el.innerHTML = '<div class="grid cols-3"><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div></div><div class="grid cols-2" style="margin-top:14px"><div class="skel" style="height:320px"></div><div class="skel" style="height:320px"></div></div>';
+  const r = await api(P(`/stats${refresh ? '?refresh=true' : ''}`)).catch(e => ({ error: e.message, local: null }));
+  await refreshIdentity();
+  const L = r.local || {}, Y = r.youtube, yt = S.ch.youtube_estado || {};
+  el.innerHTML = `
+    ${Y ? `<div class="grid cols-3">
+        <div class="stat hero"><span>Suscriptores</span><b>${Y.ocultos ? 'Ocultos' : fmtN(Y.suscriptores)}</b></div>
+        <div class="stat"><span>Visualizaciones totales</span><b>${fmtN(Y.vistas)}</b></div>
+        <div class="stat"><span>Vídeos públicos</span><b>${fmtN(Y.videos)}</b></div></div>`
+      : `<div class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="margin:0 0 4px">Conecta YouTube para ver tus cifras</h2><div class="muted small">${r.error ? esc(r.error) : 'Suscriptores, visualizaciones y cómo van tus últimos vídeos. Gratis, con la API oficial de YouTube.'}</div></div><button class="btn primary" onclick="go('#/c/${S.cid}/ajustes')">Conectar</button></div>`}
+    <h3>En la app</h3>
+    <div class="grid cols-4">
+      <div class="stat"><span>Produciendo</span><b>${L.producing ?? 0}</b></div>
+      <div class="stat"><span>Listos para publicar</span><b>${L.ready ?? 0}</b></div>
+      <div class="stat"><span>Programados</span><b>${L.scheduled ?? 0}</b></div>
+      <div class="stat"><span>Publicados</span><b>${L.published ?? 0}</b></div>
+    </div>
+    <div class="row" style="margin:26px 0 12px"><h2 style="margin:0">Próximos vídeos</h2><span class="spacer"></span>${Y ? `<span class="dim small">Cifras de las ${esc(Y.actualizado)}</span><button class="btn sm ghost" onclick="tabStats(true)">↻</button>` : ''}</div>
+    ${upcomingGrid(L.upcoming || [])}`;
+}
+
+function upcomingGrid(list) {
+  if (!list.length) return '<div class="empty">Nada programado todavía. Cuando termines un vídeo, su calendario aparece aquí.</div>';
+  const now = Date.now();
+  const card = u => {
+    const d = new Date(u.iso);
+    const day = d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+    const thumb = u.thumb_url || `/api/channels/${S.cid}/thumb/${encodeURIComponent(u.pid)}/${u.n}?v=${u.v}`;
+    const href = u.pid ? `#/c/${S.cid}/videos/${encodeURIComponent(u.pid)}` : `https://youtu.be/${u.youtube_id}`;
+    return `<a class="up-card ${u.kind}" href="${href}" ${u.pid ? '' : 'target="_blank"'}>
+      <div class="up-thumb"><img src="${esc(thumb)}" alt="" loading="lazy" onerror="this.remove()"><span class="up-kind">${u.kind === 'short' ? 'Short' : 'Vídeo'}</span></div>
+      <div class="up-body"><div class="up-when ${d.getTime() < now ? 'late' : ''}">${esc(day)} · ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</div>
+        <div class="up-title">${esc(u.title)}</div>
+        <div class="up-state">${u.uploaded ? 'Programado en YouTube' : u.marked ? 'Marcado como programado' : 'Pendiente de subir'}${d.getTime() < now ? ' · fecha pasada' : ''}</div></div></a>`;
+  };
+  return `<div class="slider"><button class="slider-btn l" onclick="slide(this,-1)" aria-label="Anteriores">‹</button>
+    <div class="slider-track" onscroll="sliderEdges(this)">${list.map(card).join('')}</div>
+    <button class="slider-btn r" onclick="slide(this,1)" aria-label="Siguientes">›</button></div>`;
+}
+function slide(btn, dir) { const t = btn.parentElement.querySelector('.slider-track'); t.scrollBy({ left: dir * t.clientWidth * 0.85, behavior: 'smooth' }); }
+function sliderEdges(t) { const sl = t.parentElement; sl.classList.toggle('at-start', t.scrollLeft < 8); sl.classList.toggle('at-end', t.scrollLeft + t.clientWidth >= t.scrollWidth - 8); }
+new MutationObserver(() => document.querySelectorAll('.slider-track').forEach(sliderEdges)).observe(document.body, { subtree: true, childList: true });
+
+/* ---------- En YouTube: todos los vídeos subidos ---------- */
+const fmtDur = sec => { const m = Math.floor(sec / 60), s = sec % 60; return sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; };
+async function tabYt() {
+  const el = $('#tabview');
+  if (!S.ch.youtube_estado?.authorized) {
+    el.innerHTML = `<div class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="margin:0 0 4px">Conecta YouTube para ver los vídeos del canal</h2><div class="muted small">Con todas sus cifras: vistas, me gusta y comentarios.</div></div><button class="btn primary" onclick="go('#/c/${S.cid}/ajustes')">Conectar</button></div>`;
+    return;
+  }
+  S.yt = { list: [], next: '', total: 0, filter: S.yt?.filter || 'todos', sort: S.yt?.sort || 'fecha', loading: false };
+  el.innerHTML = '<div class="skel" style="height:56px"></div><div class="grid" style="margin-top:12px">' + '<div class="skel" style="height:84px"></div>'.repeat(6) + '</div>';
+  await ytMore(true);
+}
+async function ytMore(first) {
+  const Y = S.yt; if (Y.loading) return; Y.loading = true;
+  try {
+    const r = await api(P(`/videos${Y.next ? '?page=' + encodeURIComponent(Y.next) : ''}`));
+    Y.list.push(...r.videos); Y.next = r.next || ''; Y.total = r.total;
+  } catch (e) { Y.loading = false; if (first) $('#tabview').innerHTML = `<div class="alert">${esc(e.message)}</div>`; else toast(e.message, 'err'); return; }
+  Y.loading = false; drawYt();
+}
+function drawYt() {
+  const Y = S.yt, el = $('#tabview'); if (!el || S.tab !== 'yt') return;
+  const isShort = v => v.segundos > 0 && v.segundos <= 180;
+  let list = Y.list.filter(v => Y.filter === 'todos' || (Y.filter === 'shorts') === isShort(v));
+  list = [...list].sort((a, b) => Y.sort === 'vistas' ? b.vistas - a.vistas : Y.sort === 'likes' ? b.likes - a.likes : new Date(b.fecha) - new Date(a.fecha));
+  const tot = list.reduce((a, v) => ({ v: a.v + v.vistas, l: a.l + v.likes, c: a.c + v.comentarios }), { v: 0, l: 0, c: 0 });
+  const state = e => e === 'public' ? '' : `<span class="badge ${e === 'private' ? 'gold' : ''}">${e === 'private' ? 'Privado' : e === 'unlisted' ? 'Oculto' : esc(e)}</span>`;
+  el.innerHTML = `<div class="row" style="margin-bottom:14px"><div class="seg">${[['todos', 'Todos'], ['videos', 'Vídeos'], ['shorts', 'Shorts']].map(([v, l]) => `<button class="${Y.filter === v ? 'on' : ''}" onclick="S.yt.filter='${v}';drawYt()">${l}</button>`).join('')}</div>
+      <div class="seg">${[['fecha', 'Más recientes'], ['vistas', 'Más vistos'], ['likes', 'Más me gusta']].map(([v, l]) => `<button class="${Y.sort === v ? 'on' : ''}" onclick="S.yt.sort='${v}';drawYt()">${l}</button>`).join('')}</div>
+      <span class="spacer"></span><span class="dim small">${list.length} de ${Y.total.toLocaleString('es')} vídeos · ${fmtN(tot.v)} vistas · ${fmtN(tot.l)} ♥ · ${fmtN(tot.c)} comentarios</span></div>
+    <div class="card" style="padding:10px">${list.map(v => `<a class="vrow" href="https://youtu.be/${v.id}" target="_blank" style="color:inherit;text-decoration:none">
+        <div class="vthumb"><img src="${esc(v.miniatura)}" alt="" loading="lazy">${v.segundos ? `<span class="vdur">${fmtDur(v.segundos)}</span>` : ''}</div>
+        <div style="min-width:0"><div class="t">${esc(v.titulo)}</div><div class="row small dim" style="gap:8px;margin-top:3px">${new Date(v.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}${isShort(v) ? '<span class="badge">Short</span>' : ''}${state(v.estado)}</div></div>
+        <div class="nums"><span><b>${fmtN(v.vistas)}</b> vistas</span><span><b>${fmtN(v.likes)}</b> ♥</span><span><b>${fmtN(v.comentarios)}</b> 💬</span></div></a>`).join('') || '<div class="empty">Ningún vídeo con este filtro (prueba a cargar más)</div>'}</div>
+    <div class="row" style="justify-content:center;margin-top:14px">${Y.next ? `<button class="btn" onclick="this.disabled=true;this.textContent='Cargando…';ytMore()">Cargar más vídeos</button>` : '<span class="dim small">Estos son todos los vídeos del canal</span>'}</div>`;
+}
+
+/* ---------- GPT ---------- */
+async function tabGpt() {
+  const g = await api(P('/gpt')), c = S.ch;
+  const block = (kind, title, desc) => `<div class="card">
+      <div class="row"><h2 style="margin:0">${title}</h2><span class="spacer"></span><span class="saved" id="sv-${kind}">Guardado</span>
+        <button class="btn sm ghost" onclick="resetGpt('${kind}')" title="Vuelve a generar las instrucciones desde la plantilla del canal">Restaurar plantilla</button>
+        <button class="btn sm primary" onclick="copyText(document.getElementById('g-${kind}').value, 'Instrucciones copiadas: pégalas en ChatGPT')">Copiar instrucciones</button></div>
+      <div class="grid cols-3 small" style="margin:14px 0">
+        <div class="f"><span class="lab">Nombre en ChatGPT</span><div class="row" style="flex-wrap:nowrap"><b id="gn-${kind}">${esc(kind === 'guionista' ? 'Guionista de ' + c.nombre : 'Ideas de ' + c.nombre)}</b>${copyBtn('gn-' + kind, 'Nombre copiado')}</div></div>
+        <div class="f" style="grid-column: span 2"><span class="lab">Descripción</span><div class="row" style="flex-wrap:nowrap"><span id="gd-${kind}">${esc(desc)}</span>${copyBtn('gd-' + kind, 'Descripción copiada')}</div></div>
+      </div>
+      <textarea class="gpt-text" id="g-${kind}" spellcheck="false" oninput="gptCount('${kind}');saveGpt('${kind}')">${esc(g[kind])}</textarea>
+      <div class="row small" style="margin-top:6px"><span class="muted" id="gc-${kind}"></span></div><div class="meter"><i id="gm-${kind}"></i></div>
+    </div>`;
+  $('#tabview').innerHTML = `<div class="note" style="margin-bottom:16px"><b>Cómo crear el GPT (una vez por canal):</b> en ChatGPT → <b>Explorar GPTs</b> → <b>Crear</b> → pestaña <b>Configurar</b>. Copia nombre, descripción e instrucciones de aquí abajo. En <b>Capacidades</b> activa <i>Búsqueda web</i> y desactiva la generación de imágenes. Guarda el GPT como «Solo yo».</div>
+    ${block('guionista', 'GPT guionista', `Writes calm, story-driven documentary scripts about ${c.nicho || 'the channel topic'} in the format of Canal Central.`)}
+    ${block('ideas', 'GPT de ideas', `Proposes video topics and Shorts for a faceless YouTube channel about ${c.nicho || 'its topic'}.`)}
+    <div class="card"><h2>Cómo usarlos</h2><ol class="muted small" style="margin:0;padding-left:18px;line-height:1.8">
+      <li>En el GPT de ideas escribe <b>ideas</b> (o <b>shorts</b> para ideas de Shorts). Para que no repita, pega antes tus títulos: <i>Already made: …</i></li>
+      <li>Copia la línea «Para el guionista» y pégala en el GPT guionista. Si empieza por <b>shorts:</b> te dará un solo Short.</li>
+      <li>Si la respuesta acaba en [CONTINUE], escribe <b>continue</b> y pega las partes seguidas en la app.</li>
+      <li><b>Lee y retoca el guion antes de producir.</b> Ese toque personal es lo que YouTube distingue del contenido en masa.</li></ol></div>`;
+  gptCount('guionista'); gptCount('ideas');
+}
+function gptCount(kind) {
+  const n = $('#g-' + kind).value.length, pct = Math.min(100, n / 80);
+  $('#gc-' + kind).innerHTML = `${n.toLocaleString('es')} / 8.000 caracteres ${n > 8000 ? '<b style="color:var(--err)">· demasiado largo: ChatGPT solo admite 8.000</b>' : ''}`;
+  const m = $('#gm-' + kind); m.style.width = pct + '%'; m.style.background = n > 8000 ? 'var(--err)' : n > 7500 ? 'var(--warn)' : 'var(--ok)';
+}
+const _gptSavers = {};
+function saveGpt(kind) {
+  _gptSavers[kind] = _gptSavers[kind] || debounce(async () => {
+    await api(P('/gpt'), { method: 'PUT', body: JSON.stringify({ [kind]: $('#g-' + kind).value }) });
+    const s = $('#sv-' + kind); if (s) { s.classList.add('on'); setTimeout(() => s.classList.remove('on'), 1400); }
+  }, 700);
+  _gptSavers[kind]();
+}
+async function resetGpt(kind) {
+  if (!confirm('¿Sustituir estas instrucciones por las de la plantilla? Perderás los cambios que hayas hecho.')) return;
+  await api(P(`/gpt/reset/${kind}`), { method: 'POST' }); toast('Instrucciones restauradas'); tabGpt();
+}
+
+/* ---------- formularios del canal (se guardan solos) ---------- */
+function getPath(o, path) { return path.split('.').reduce((a, k) => a?.[k], o); }
+function nest(path, v) { return path.split('.').reverse().reduce((acc, k) => ({ [k]: acc }), v); }
+const _saveCh = debounce(async (patch, after) => {
+  try { S.ch = await api(P(), { method: 'PUT', body: JSON.stringify(patch) }); after && after(); toast('Guardado'); await loadChans(); setCh(S.ch.color); }
+  catch (e) { toast(e.message, 'err'); }
+}, 450);
+let _pending = {};
+function deepMerge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) a[k] = deepMerge(a[k] || {}, b[k]); else a[k] = b[k]; } return a; }
+function chSet(path, v, after) { _pending = deepMerge(_pending, nest(path, v)); const patch = _pending; _saveCh(patch, () => { _pending = {}; after && after(); }); }
+function fieldInput(e) {
+  const el = e.target, path = el.dataset.k; if (!path) return;
+  if ((path === 'voz.voice_id' || path === 'voz.kokoro_voz') && S.audio) S.audio.pause();
+  let v = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.dataset.t === 'num') v = parseFloat(String(v).replace(',', '.'));
+  if (el.dataset.t === 'int') v = parseInt(v, 10);
+  if (el.dataset.t === 'list') v = String(v).split(',').map(x => parseInt(x.trim(), 10)).filter(x => !isNaN(x));
+  if (el.dataset.t === 'pct') v = parseFloat(v) / 100;
+  const out = el.parentElement.querySelector('output'); if (out) out.textContent = el.dataset.t === 'pct' ? Math.round(v * 100) + ' %' : v;
+  chSet(path, v, el.dataset.after === 'preview' ? refreshPreviews : null);
+}
+const inp = (k, label, opts = {}) => {
+  const v = getPath(S.ch, k) ?? '';
+  return `<div class="f" ${opts.span ? `style="grid-column:span ${opts.span}"` : ''}><label>${label}</label>${opts.type === 'textarea' ? `<textarea class="input" data-k="${k}" ${opts.after ? `data-after="${opts.after}"` : ''}>${esc(v)}</textarea>` : `<input type="${opts.type || 'text'}" data-k="${k}" ${opts.t ? `data-t="${opts.t}"` : ''} ${opts.after ? `data-after="${opts.after}"` : ''} value="${esc(Array.isArray(v) ? v.join(', ') : v)}" ${opts.step ? `step="${opts.step}"` : ''} ${opts.min != null ? `min="${opts.min}"` : ''} ${opts.max != null ? `max="${opts.max}"` : ''} placeholder="${esc(opts.ph || '')}">`}${opts.hint ? `<span class="hint">${opts.hint}</span>` : ''}</div>`;
+};
+const sel = (k, label, options, opts = {}) => {
+  const v = String(getPath(S.ch, k) ?? '');
+  return `<div class="f"><label>${label}</label><select data-k="${k}" ${opts.t ? `data-t="${opts.t}"` : ''} ${opts.after ? `data-after="${opts.after}"` : ''}>${options.map(o => { const [val, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === v ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}${options.some(o => String(Array.isArray(o) ? o[0] : o) === v) || !v ? '' : `<option value="${esc(v)}" selected>${esc(v)}</option>`}</select>${opts.hint ? `<span class="hint">${opts.hint}</span>` : ''}</div>`;
+};
+const hintOf = h => h ? `<span class="hint">${h}</span>` : '';
+const color = (k, label, hint) => `<div class="f"><label>${label}</label><div class="row" style="flex-wrap:nowrap"><input type="color" data-k="${k}" data-after="preview" value="${esc(getPath(S.ch, k) || '#ffffff')}"><input type="text" data-k="${k}" data-after="preview" value="${esc(getPath(S.ch, k) || '')}" style="font-family:ui-monospace,Menlo,monospace"></div>${hintOf(hint)}</div>`;
+// interruptor con título y una frase que explica qué hace
+const toggle = (input, label, hint) => `<label class="check opt">${input}<span><span class="opt-t">${label}</span>${hintOf(hint)}</span></label>`;
+const chk = (k, label, after, hint) => toggle(`<input type="checkbox" data-k="${k}" ${after ? `data-after="${after}"` : ''} ${getPath(S.ch, k) ? 'checked' : ''}>`, label, hint);
+const range = (k, label, min, max, step, t, after, hint) => { const v = getPath(S.ch, k); return `<div class="f"><label>${label} <output style="margin-left:auto;color:var(--text)">${t === 'pct' ? Math.round(v * 100) + ' %' : v}</output></label><input type="range" data-k="${k}" ${t ? `data-t="${t}"` : 'data-t="num"'} ${after ? `data-after="${after}"` : ''} min="${min}" max="${max}" step="${step}" value="${t === 'pct' ? Math.round(v * 100) : v}">${hintOf(hint)}</div>`; };
+function bindForm(root) { root.addEventListener('change', fieldInput); root.addEventListener('input', e => { if (e.target.type === 'range' || e.target.type === 'color') fieldInput(e); }); }
+
+/* ---------- estilo ---------- */
+async function tabStyle() {
+  S.fonts = S.fonts || await api('/api/fonts');
+  const F = S.fonts;
+  $('#tabview').innerHTML = `<div class="style-grid"><div id="styleForm">
+      <div class="card"><h2>Colores</h2><div class="form-grid">
+        ${color('estilo.acento', 'Color destacado de los subtítulos', 'Colorea la palabra que se está diciendo en los Shorts y los nombres propios en el vídeo largo.')}${color('estilo.texto', 'Color del texto', 'El color normal de los subtítulos y de los títulos de capítulo.')}${color('estilo.sombra', 'Color de fondo y sombras', 'La franja oscura y la sombra detrás del texto, para que se lea sobre cualquier imagen.')}${color('estilo.acento_rotulos', 'Color de los rótulos de capítulo', 'El «CHAPTER 3», los adornos y el lugar/fecha de cada capítulo.')}
+      </div></div>
+      <div class="card"><h2>Tipografías</h2><div class="form-grid">
+        ${sel('estilo.fuente_subtitulos', 'Letra de los subtítulos', F, { after: 'preview', hint: 'El texto de la narración que aparece abajo en el vídeo y en el centro de los Shorts.' })}
+        ${range('estilo.tamano_subtitulos', 'Tamaño de los subtítulos (%)', 80, 130, 2, 'int', 'preview', '100 % es el tamaño normal. Súbelo si se leen pequeños en el móvil.')}
+        ${sel('estilo.fuente_titulos', 'Letra del título de capítulo', F, { after: 'preview', hint: 'El nombre grande de cada capítulo («The Edge of the Known»).' })}
+        ${sel('estilo.fuente_rotulo', 'Letra de «CHAPTER» y del nombre del canal', F, { after: 'preview', hint: 'El texto pequeño en mayúsculas encima del título.' })}
+        ${sel('estilo.fuente_lugar', 'Letra del lugar y la fecha', F, { after: 'preview', hint: 'La línea bajo el título («Ugarit · 1185 BCE»), si el guion la trae.' })}
+      </div><div class="row" style="margin-top:10px"><span class="hint small dim">¿Quieres otra tipografía? Deja el archivo .ttf u .otf en la carpeta de fuentes y recarga.</span><button class="btn sm ghost" onclick="api('/api/fonts/open',{method:'POST'})">Abrir carpeta de fuentes</button></div></div>
+      <div class="card"><h2>Rótulos y acabado</h2><div class="form-grid">
+        ${sel('estilo.rotulo', 'Estilo del rótulo de capítulo', [['moderno', 'Moderno (limpio, mayúsculas)'], ['clasico', 'Clásico (serif, ornamento, portada)']], { after: 'preview', hint: 'El cartel que aparece unos segundos al empezar cada capítulo. El clásico añade una portada con el título del vídeo al principio.' })}
+        ${sel('estilo.numeros', 'Números de capítulo', [['arabigos', '1, 2, 3'], ['romanos', 'I, II, III']], { after: 'preview', hint: 'Cómo se escribe el número en el rótulo: «CHAPTER 3» o «CHAPTER III».' })}
+        ${sel('estilo.ornamento', 'Adorno sobre los subtítulos', [['estrella', 'Estrella'], ['rombo', 'Rombo'], ['ninguno', 'Ninguno']], { after: 'preview', hint: 'Un pequeño filete decorativo encima de los subtítulos del vídeo largo.' })}
+        ${sel('estilo.etalonaje', 'Tono de color del vídeo', [['neutro', 'Neutro'], ['calido', 'Cálido (documental)'], ['frio', 'Frío']], { hint: 'Un filtro de color que se aplica a todas las imágenes para que el canal tenga un aspecto uniforme.' })}
+        ${sel('estilo.capa', 'Efecto animado encima del vídeo', [['ninguna', 'Ninguno'], ['estrellas', 'Estrellas flotantes'], ['destellos', 'Destellos de luz cálida']], { hint: 'Estrellas que titilan sobre todo el vídeo (espacio) o un destello de luz en algunos cambios de plano (historia, naturaleza).' })}
+        ${sel('estilo.transiciones', 'Paso de un plano al siguiente', [['suaves', 'Suave (fundidos)'], ['variadas', 'Variado (barridos, zoom, desenfoque)']], { hint: 'Cómo cambia la imagen entre plano y plano.' })}
+      </div><div class="grid" style="margin-top:12px">${chk('estilo.grano', 'Grano de película', '', 'Añade un ruido muy fino, como de cine antiguo. Da textura, pero el archivo pesa un poco más.')}${chk('estilo.subtitulos_largo', 'Subtítulos dentro de la imagen del vídeo largo', '', 'Escribe el texto de la narración encima del vídeo, siempre visible. Si lo apagas, el vídeo sale limpio y solo queda el archivo de subtítulos de YouTube, que cada espectador activa con el botón CC. Los Shorts siempre llevan subtítulos.')}${chk('montaje.portada', 'Portada con el título al principio', 'preview', 'Al empezar el vídeo aparecen en grande el nombre del canal y el título del vídeo.')}${chk('montaje.rotulos_capitulo', 'Rótulos de capítulos o secciones', 'preview', 'Al empezar cada capítulo aparece unos segundos su número y su nombre. Los capítulos en la descripción de YouTube salen siempre.')}${chk('montaje.portada_capitulo', 'Incluir el primer capítulo en la portada', 'preview', 'Debajo del título, «Chapter 1 · nombre del capítulo». Solo si la portada y los rótulos están activados.')}</div></div>
+    </div>
+    <div class="previews"><div class="row"><h2 style="margin:0">Vista previa</h2><span class="spacer"></span><button class="btn sm ghost" onclick="refreshPreviews()">↻</button></div>
+      <div class="small dim">Portada (inicio del vídeo)</div><img id="pvCover" alt="Portada"><div class="small dim">Rótulo de capítulo</div><img id="pvCard" alt="Rótulo de capítulo"><img id="pvSub" alt="Subtítulos del vídeo largo">
+      <div class="vert"><img id="pvShort" alt="Short"><p class="small muted" style="margin:0">Arriba, el rótulo de capítulo y los subtítulos del vídeo largo. Aquí, un Short con la palabra activa resaltada.<br><br>La vista previa usa una foto de tus vídeos si ya hay alguno.</p></div>
+    </div></div>`;
+  bindForm($('#styleForm'));
+  refreshPreviews();
+}
+function refreshPreviews() {
+  const t = Date.now();
+  const m = S.ch.montaje, dim = (id, on) => { const el = document.getElementById(id); if (el) el.style.opacity = on ? '' : '.25'; };
+  dim('pvCover', m.portada); dim('pvCard', m.rotulos_capitulo);
+  [['pvCover', 'cover'], ['pvCard', 'card'], ['pvSub', 'sub'], ['pvShort', 'short']].forEach(([id, kind]) => {
+    const img = document.getElementById(id); if (!img) return;
+    img.classList.add('loading'); img.onload = () => img.classList.remove('loading');
+    img.src = P(`/style-preview?kind=${kind}&t=${t}`);
+  });
+}
+
+/* ---------- ajustes del canal ---------- */
+const IMG_SRC = { nasa: 'NASA (espacio, dominio público)', wikimedia: 'Wikimedia Commons (cuadros, mapas, ruinas)', met: 'The Met (objetos y arte, CC0)', pexels: 'Pexels', pixabay: 'Pixabay', local: 'Tus fotos (último recurso)' };
+const VID_SRC = { monigote: 'Monigotes animados (los dibuja la app, sin descargas)', local_match: 'Tus clips (si el nombre coincide)', pexels: 'Pexels', pixabay: 'Pixabay', nasa: 'NASA', wikimedia: 'Wikimedia Commons', local: 'Tus clips (cualquiera, último recurso)' };
+function sourcesEditor(k, all) {
+  const on = getPath(S.ch, k) || [], order = [...on.filter(x => all[x]), ...Object.keys(all).filter(x => !on.includes(x))];
+  return `<div class="grid" style="gap:6px" data-src="${k}">${order.map((s, i) => `<div class="row" style="flex-wrap:nowrap;gap:8px">
+      <label class="check" style="flex:1"><input type="checkbox" ${on.includes(s) ? 'checked' : ''} onchange="toggleSrc('${k}','${s}',this.checked)"> ${all[s]}</label>
+      ${on.includes(s) && on.indexOf(s) > 0 ? `<button class="btn sm ghost" title="Subir prioridad" onclick="moveSrc('${k}','${s}')">↑</button>` : ''}</div>`).join('')}</div>`;
+}
+function toggleSrc(k, s, on) { let l = [...(getPath(S.ch, k) || [])]; l = on ? [...l.filter(x => x !== s), s] : l.filter(x => x !== s); deepMerge(S.ch, nest(k, l)); chSet(k, l, tabConfig); }
+function moveSrc(k, s) { const l = [...getPath(S.ch, k)]; const i = l.indexOf(s); [l[i - 1], l[i]] = [l[i], l[i - 1]]; deepMerge(S.ch, nest(k, l)); chSet(k, l, tabConfig); }
+async function tabConfig() {
+  $('#tabview')?.classList.toggle('quiet', !!$('#cfgForm'));  // al repintar tras guardar, sin animación de entrada
+  const c = S.ch, yt = c.youtube_estado || {};
+  if (!S.voices && S.set.elevenlabs_key?.set) { const r = await api('/api/elevenlabs').catch(() => ({})); S.voices = r.voices || []; }
+  const V = S.voices || [];
+  if (c.voz.proveedor === 'kokoro') S.kokoro = await api('/api/kokoro').catch(() => null);
+  const voiceOpts = V.map(v => [v.id, `${v.nombre}${v.info ? ' — ' + v.info : ''}`]);
+  const cur = V.find(v => v.id === c.voz.voice_id);
+  $('#tabview').innerHTML = `<div class="grid cols-2" style="align-items:start" id="cfgForm"><div>
+    <div class="card"><h2>Canal</h2><div class="form-grid">
+      ${inp('nombre', 'Nombre del canal', { hint: 'Sale en la app, en los rótulos clásicos y en los prompts de miniatura.' })}
+      ${sel('idioma', 'Idioma de los vídeos', Object.entries(S.set.idiomas || {}), { hint: 'En qué idioma escribe el GPT los guiones y qué idioma se indica a YouTube al subir.' })}
+      ${inp('nicho', 'Temática del canal (en inglés)', { span: 2, hint: 'De qué trata el canal, p. ej. «space and astronomy». La usan las instrucciones del GPT: si la cambias, pulsa «Restaurar plantilla» en la pestaña GPT.' })}
+      ${inp('descripcion_canal', 'Cómo describir el canal en las miniaturas (en inglés)', { span: 2, hint: 'Se usa en los prompts que la app te da para crear miniaturas en ChatGPT, p. ej. «calm space documentary channel».' })}
+      <div class="f" style="grid-column:span 2"><label>Color en la app</label><div class="row"><div class="swatches">${PALETTE.map(x => `<button class="sw ${c.color === x ? 'on' : ''}" style="--s:${x}" onclick="chSet('color','${x}');S.ch.color='${x}';setCh('${x}');document.querySelectorAll('#cfgForm .sw').forEach(b=>b.classList.remove('on'));this.classList.add('on')"></button>`).join('')}</div><input type="color" data-k="color" value="${esc(c.color)}"></div></div>
+    </div></div>
+    <div class="card"><h2>Voz del narrador</h2><div class="grid">
+      <div class="f"><label>Servicio de voz</label><div class="seg">${[['elevenlabs', 'ElevenLabs'], ['kokoro', 'Kokoro (gratis)'], ['prueba', 'Prueba']].map(([v, l]) => `<button class="${c.voz.proveedor === v ? 'on' : ''}" onclick="chSet('voz.proveedor','${v}',tabConfig)">${l}</button>`).join('')}</div><span class="hint">La voz que se usa al producir. ElevenLabs es la más natural (de pago); Kokoro es gratis y funciona en tu ordenador; Prueba no pone voz real, sirve para probar el montaje.</span></div>
+      ${c.voz.proveedor === 'kokoro' ? kokoroBlock(c) : c.voz.proveedor === 'prueba' ? '<p class="small muted" style="margin:0">Voz de prueba: un tono suave en lugar de voz, para probar el montaje sin gastar nada.</p>' : V.length ? `<div class="f"><label>Voz de ElevenLabs</label><div class="row" style="flex-wrap:nowrap"><select data-k="voz.voice_id">${voiceOpts.map(([id, l]) => `<option value="${id}" ${id === c.voz.voice_id ? 'selected' : ''}>${esc(l)}</option>`).join('')}${cur ? '' : `<option value="${esc(c.voz.voice_id)}" selected>${esc(c.voz.voice_nombre || c.voz.voice_id)}</option>`}</select><button class="btn" id="voiceBtn" onclick="playVoice(this)" title="Escuchar o parar la voz elegida" style="min-width:40px">▶</button></div><span class="hint">Usa una voz distinta en cada canal para que no suenen iguales. Añade más voces en elevenlabs.io → Voices.</span></div>`
+        : inp('voz.voice_id', 'ID de la voz de ElevenLabs', { hint: S.set.elevenlabs_key?.set ? 'No pude cargar tus voces. Copia el ID desde elevenlabs.io → Voices.' : 'Pon tu clave de ElevenLabs en Ajustes para elegir la voz de una lista.' })}
+      ${c.voz.proveedor !== 'elevenlabs' ? '' : `<div class="form-grid">
+        ${sel('voz.modelo', 'Calidad de la voz (modelo de ElevenLabs)', [['eleven_multilingual_v2', 'Multilingual v2 (la más natural, recomendada)'], ['eleven_turbo_v2_5', 'Turbo v2.5 (mitad de precio)'], ['eleven_flash_v2_5', 'Flash v2.5 (mitad de precio)']], { hint: 'Los modelos Turbo y Flash gastan la mitad de créditos pero suenan algo menos expresivos.' })}
+        ${range('voz.estabilidad', 'Estabilidad de la voz', 0, 1, 0.05, null, null, 'Más alta: voz uniforme y tranquila. Más baja: más emoción y variación (y algún fallo raro).')}
+      </div>`}
+    </div></div>
+    <div class="card"><h2>Montaje</h2><div class="form-grid">
+      ${range('montaje.segundos_plano', 'Duración media de cada imagen (segundos)', 3, 12, 0.5, null, null, 'Cada cuánto cambia la imagen en el vídeo largo. Menos segundos = más ritmo.')}
+      ${range('montaje.proporcion_video', 'Vídeo frente a fotos', 0, 1, 0.05, 'pct', null, 'Qué parte de los planos intenta que sean vídeo real en movimiento. El resto son fotos con un zoom lento.')}
+      ${range('montaje.transicion', 'Duración del cambio entre planos (s)', 0.3, 1.5, 0.1, null, null, 'Cuánto dura el fundido de una imagen a la siguiente.')}
+      ${range('montaje.volumen_musica', 'Volumen de la música de fondo', 0, 0.4, 0.01, null, null, '0,10 es suave, bajo la voz. 0 = sin música.')}
+      ${range('montaje.segundos_plano_short', 'Duración de cada imagen en los Shorts sueltos (s)', 2, 8, 0.2, null, null, 'Los Shorts piden más ritmo que el vídeo largo.')}
+      ${sel('montaje.calidad_crf', 'Calidad del vídeo final', [[18, 'Máxima (archivo grande)'], [20, 'Alta'], [23, 'Buena (más ligero)']], { t: 'int', hint: 'YouTube vuelve a comprimir todo: «Alta» o «Buena» se ven igual en la práctica y ocupan menos disco.' })}
+    </div></div>
+    <div class="card"><h2>De dónde sale el material</h2><p class="small dim" style="margin:-6px 0 14px">Dónde busca la app los vídeos y fotos de cada momento del guion. Prueba las fuentes en orden de arriba abajo: usa ↑ para dar prioridad. Desmarca las que no encajen con el canal.</p><div class="grid cols-2">
+      <div><h3 style="margin-top:0">Vídeo</h3>${sourcesEditor('fuentes.videos', VID_SRC)}</div>
+      <div><h3 style="margin-top:0">Imágenes</h3>${sourcesEditor('fuentes.imagenes', IMG_SRC)}</div></div>
+      <div class="grid" style="margin-top:14px">${chk('fuentes.filtro_moderno', 'Descartar imágenes modernas', '', 'Para canales de historia: evita coches, móviles o ciudades actuales y, para nombres propios («Puerta de Ishtar»), usa solo material de archivo.')}
+      ${inp('fuentes.busqueda_relleno', 'Búsqueda de reserva (en inglés)', { hint: 'Si para un momento del guion no se encuentra nada, la app busca esto en su lugar, p. ej. «space» o «ancient ruins».' })}</div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" onclick="api(P('/open/imagenes'),{method:'POST'})">Abrir carpeta de imágenes propias</button><span class="hint small dim">Clips y fotos tuyos: si el nombre del archivo coincide con la búsqueda, se usan primero.</span></div>
+    </div>
+    ${c.guia && c.guia.por_que ? `<div class="card"><h2>Guía del nicho</h2><div class="grid" style="gap:8px">
+      ${c.guia.rpm ? `<div class="row"><span class="badge ok">RPM ${esc(c.guia.rpm)}</span><span class="small dim">${esc(c.guia.rpm_detalle || '')}</span></div>` : ''}
+      ${c.guia.duracion ? `<p class="small" style="margin:0"><b>Duración ideal:</b> <span class="muted">${esc(c.guia.duracion)}</span></p>` : ''}
+      <p class="small" style="margin:0"><b>Por qué:</b> <span class="muted">${esc(c.guia.por_que)}</span></p>
+      ${c.guia.voz ? `<p class="small" style="margin:0"><b>Voz:</b> <span class="muted">${esc(c.guia.voz)}</span></p>` : ''}
+      ${c.guia.musica ? `<p class="small" style="margin:0"><b>Música:</b> <span class="muted">${esc(c.guia.musica)}</span></p>` : ''}
+      ${c.guia.riesgo ? `<p class="small" style="margin:0"><b>Ojo:</b> <span class="muted">${esc(c.guia.riesgo)}</span></p>` : ''}</div></div>` : ''}
+  </div><div>
+    <div class="card"><h2>YouTube</h2>
+      ${!S.set.google_client_secret ? `<p class="small muted" style="margin-top:0">Primero sube la credencial de Google en <a href="#/ajustes">Ajustes</a> (solo una vez para todos los canales).</p>`
+        : yt.authorized ? `<div class="row">${c.youtube?.miniatura ? `<img src="${esc(c.youtube.miniatura)}" style="width:40px;height:40px;border-radius:50%">` : ''}<div style="flex:1"><b>${esc(c.youtube?.titulo || 'Canal conectado')}</b><div class="small muted">Puedes subir, programar y ver estadísticas.</div></div>${c.youtube?.url ? `<a class="btn sm ghost" href="${esc(c.youtube.url)}" target="_blank">Abrir</a>` : ''}<button class="btn sm ghost danger" onclick="ytDisconnect()">Desconectar</button></div>`
+        : yt.connecting ? `<div class="row"><span class="badge gold">Esperando…</span><span class="small muted">Autoriza en la ventana del navegador que se ha abierto. Elige la cuenta o el canal de marca de <b>${esc(c.nombre)}</b>.</span></div>`
+        : `<p class="small muted" style="margin-top:0">Se abrirá el navegador para que elijas la cuenta de Google y el canal. Si Google avisa de «app no verificada», pulsa Configuración avanzada → Ir a (nombre de tu app).</p>${yt.error ? `<div class="alert">${esc(yt.error)}</div>` : ''}<button class="btn primary" onclick="ytConnect(this)">Conectar con YouTube</button>`}
+    </div>
+    <div class="card"><h2>Calendario de publicación</h2><div class="form-grid">
+      ${sel('publicacion.modo', 'Ritmo de publicación', [['diario', 'Una publicación cada día (vídeo o Short)'], ['semanal', 'Vídeo largo un día fijo + Shorts después']], { hint: 'Con «cada día», la app reparte el vídeo largo y los Shorts en los días libres seguidos, contando lo que ya tienes programado en YouTube.' })}
+      ${sel('publicacion.dia', 'Día de publicación del vídeo largo (ritmo semanal)', DAYS.map((d, i) => [i, d]), { t: 'int', hint: 'La app propone el siguiente hueco libre en este día de la semana.' })}
+      ${inp('publicacion.hora', 'Hora del vídeo largo', { type: 'time', hint: 'En la zona horaria de abajo. La app te muestra también la hora en EE. UU.' })}
+      ${inp('publicacion.hora_shorts', 'Hora de los Shorts', { type: 'time', hint: 'A qué hora se programan los Shorts.' })}
+      ${inp('publicacion.dias_shorts', 'Días entre el vídeo largo y sus 3 Shorts', { t: 'list', hint: '«2, 4, 6» = un Short 2, 4 y 6 días después del vídeo largo.' })}
+      ${inp('publicacion.cada_dias_shorts', 'Shorts sueltos: uno cada X días', { type: 'number', t: 'int', min: 1, hint: 'Para proyectos de «Solo Shorts»: 1 = uno al día.' })}
+      ${sel('publicacion.zona', 'Tu zona horaria', ['Europe/Berlin', 'Europe/Madrid', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'America/Mexico_City', 'America/Bogota', 'America/Buenos_Aires', 'Asia/Tokyo', 'Australia/Sydney'])}
+    </div></div>
+    <div class="card"><h2>YouTube: textos</h2><div class="grid">
+      ${inp('publicacion.hashtags', 'Hashtags de los Shorts', { hint: 'Se añaden al final de la descripción de cada Short. Deja #shorts el primero.' })}
+      ${sel('publicacion.categoria', 'Categoría de YouTube', [['27', 'Educación'], ['28', 'Ciencia y tecnología'], ['22', 'Gente y blogs'], ['24', 'Entretenimiento'], ['19', 'Viajes y eventos'], ['26', 'Consejos y estilo'], ['15', 'Mascotas y animales'], ['10', 'Música']], { hint: 'La categoría que se pone al subir desde la app.' })}
+      ${inp('publicacion.miniatura_estilo', 'Estilo visual de las miniaturas (en inglés)', { type: 'textarea', hint: 'Se añade a los 3 prompts de miniatura que la app te prepara para pegar en ChatGPT. Describe colores, luz y ambiente.' })}
+      ${inp('publicacion.miniatura_escala', 'Objeto de comparación para la miniatura B (en inglés)', { ph: 'a tiny Earth, a spacecraft…', hint: 'La miniatura B pone el tema junto a algo conocido para que impresione su tamaño.' })}
+    </div></div>
+    <div class="card"><h2>Carpetas</h2><div class="grid">
+      ${inp('carpetas.exportar', 'Carpeta para «Guardar en carpeta»', { hint: 'Donde se copian el vídeo, los Shorts y los textos al pulsar «Guardar en carpeta». Ahora: ' + esc(c.rutas.exportar), ph: 'Documentos/Canal Central/' + c.nombre })}
+      ${inp('carpetas.proyectos', 'Carpeta de trabajo de los proyectos', { hint: 'Donde la app guarda cada vídeo mientras lo produce. Déjalo vacío para usar la del canal. Ahora: ' + esc(c.rutas.proyectos) })}
+      <div class="row"><button class="btn sm" onclick="api(P('/open/musica'),{method:'POST'})">Música (${c.musica.length} pistas)</button><button class="btn sm" onclick="api(P('/open/proyectos'),{method:'POST'})">Proyectos</button><button class="btn sm" onclick="api(P('/open/exportar'),{method:'POST'})">Vídeos guardados</button></div>
+      <p class="hint small dim" style="margin:0">Música: deja aquí tus pistas (.mp3). Si la licencia pide crédito (p. ej. Kevin MacLeod), pon al lado un archivo «nombre de la pista.credit.txt» con el texto: se añade solo a la descripción.</p>
+    </div></div>
+    <div class="card"><h2 style="color:var(--err)">Eliminar canal</h2><p class="small muted" style="margin-top:0">Mueve el canal a la papelera de la app (datos/papelera). Si sus proyectos están en una carpeta externa, no se tocan.</p><button class="btn ghost danger" onclick="deleteChannel(this)">Eliminar ${esc(c.nombre)}</button></div>
+  </div></div>`;
+  bindForm($('#cfgForm'));
+  if (yt.connecting) setTimeout(pollYt, 2000);
+}
+function kokoroBlock(c) {
+  const K = S.kokoro || {};
+  if (!K.installed) return `<div class="note"><b>Kokoro no está instalado.</b> Es una voz gratis que funciona en tu ordenador, sin gastar créditos (algo menos natural que ElevenLabs). Ocupa entre 1 y 2 GB (más en Windows).
+      ${K.error ? `<div class="alert" style="margin:10px 0 0">${esc(K.error)}</div>` : ''}
+      <div style="margin-top:10px">${K.installing ? '<span class="badge gold">Instalando… puede tardar unos minutos</span>' : '<button class="btn primary sm" onclick="installKokoro(this)">Instalar Kokoro</button>'}</div></div>`;
+  return `<div class="f"><label>Voz de Kokoro</label><div class="row" style="flex-wrap:nowrap"><select data-k="voz.kokoro_voz">${K.voices.map(v => `<option value="${v.id}" ${v.id === c.voz.kokoro_voz ? 'selected' : ''}>${esc(v.nombre)}</option>`).join('')}</select>
+    <button class="btn" onclick="playKokoro(this)" title="Escuchar o parar la voz elegida" style="min-width:40px">▶</button></div>
+    <span class="hint">Elige una voz en el mismo idioma que tus vídeos. La primera muestra tarda un poco: descarga el modelo una sola vez.</span></div>`;
+}
+async function installKokoro(btn) {
+  btn.disabled = true;
+  await api('/api/kokoro/install', { method: 'POST' }).catch(e => toast(e.message, 'err'));
+  S.kokoro = { ...(S.kokoro || {}), installing: true }; tabConfig();
+  const poll = async () => { const k = await api('/api/kokoro').catch(() => null); if (!k) return;
+    S.kokoro = k; if (k.installing) return setTimeout(poll, 3000);
+    toast(k.installed ? 'Kokoro instalado' : 'No se pudo instalar Kokoro', k.installed ? 'ok' : 'err'); if (S.tab === 'ajustes') tabConfig(); };
+  setTimeout(poll, 3000);
+}
+function playAudio(btn, key, url) {
+  // ▶ reproduce la muestra; ⏸ la para. Cambiar de voz o de pantalla para la anterior.
+  if (S.audio && !S.audio.paused && S.audioId === key) { S.audio.pause(); btn.textContent = '▶'; return; }
+  if (S.audio) S.audio.pause();
+  btn.textContent = '…';
+  S.audio = new Audio(url); S.audioId = key;
+  S.audio.onended = S.audio.onpause = () => { if (btn.isConnected) btn.textContent = '▶'; };
+  S.audio.onerror = () => { btn.textContent = '▶'; toast('No se pudo reproducir la muestra', 'err'); };
+  S.audio.play().then(() => { btn.textContent = '⏸'; }).catch(() => {});
+}
+function playVoice(btn) {
+  const id = document.querySelector('select[data-k="voz.voice_id"]')?.value;
+  const v = (S.voices || []).find(x => x.id === id);
+  if (!v || !v.preview) return toast('Esta voz no tiene muestra de audio en ElevenLabs', 'err');
+  playAudio(btn, 'el:' + id, v.preview);
+}
+function playKokoro(btn) {
+  const id = document.querySelector('select[data-k="voz.kokoro_voz"]')?.value;
+  playAudio(btn, 'ko:' + id, `/api/kokoro/preview/${id}`);
+}
+async function ytConnect(btn) {
+  btn.disabled = true;
+  try { await api(P('/youtube/connect'), { method: 'POST' }); S.ch.youtube_estado = { ...S.ch.youtube_estado, connecting: true }; tabConfig(); }
+  catch (e) { toast(e.message, 'err'); btn.disabled = false; }
+}
+async function pollYt() {
+  const st = await api(P('/youtube')).catch(() => null); if (!st || S.tab !== 'ajustes') return;
+  if (st.connecting) return setTimeout(pollYt, 2000);
+  S.ch = await api(P()); await loadChans();
+  toast(st.authorized ? 'YouTube conectado' : (st.error || 'No se completó la conexión'), st.authorized ? 'ok' : 'err'); viewChannel();
+}
+async function ytDisconnect() { if (!confirm('¿Desconectar este canal de YouTube?')) return; await api(P('/youtube/disconnect'), { method: 'POST' }); S.ch = await api(P()); await loadChans(); viewChannel(); }
+async function deleteChannel(btn) {
+  if (!btn.classList.contains('confirm')) { btn.classList.add('confirm'); btn.textContent = '¿Seguro? Pulsa otra vez'; return; }
+  try { await api(P(), { method: 'DELETE' }); toast('Canal movido a la papelera'); S.cid = null; S.ch = null; await loadChans(); go('#/'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+/* ================= actividad: producciones en curso ================= */
+S.act = { list: [], open: false, ids: new Set() };
+async function pollActivity() {
+  if (document.hidden) return;
+  const list = await api('/api/activity').catch(() => null); if (!list) return;
+  const ids = new Set(list.map(a => a.cid + '/' + a.pid));
+  S.act.list.forEach(a => { if (!ids.has(a.cid + '/' + a.pid)) {  // ha dejado de estar en marcha: terminado (o pausado)
+    toast(`«${a.title}» ha terminado de producirse`); if (S.cid === a.cid && S.tab === 'videos') loadList(); } });
+  S.act.list = list;
+  if (S.view === 'activity') viewActivity();
+  S.running = Object.fromEntries(S.chans.map(c => [c.id, list.some(a => a.cid === c.id)])); drawRail();
+  drawActivity();
+}
+function drawActivity() {
+  const el = $('#activity'), L = S.act.list;
+  if (!L.length) { el.hidden = true; S.act.open = false; return; }
+  const avg = Math.round(L.reduce((a, x) => a + (x.progress || 0), 0) / L.length);
+  const sig = JSON.stringify([L.map(a => [a.pid, a.step, a.progress, a.detail]), S.act.open]);
+  if (el._sig === sig) return; el._sig = sig; el.hidden = false;
+  el.innerHTML = `<button class="act-pill" onclick="S.act.open=!S.act.open;drawActivity()"><span class="ring" style="--p:${avg}"></span>${L.length === 1 ? 'Produciendo 1 vídeo' : `Produciendo ${L.length} vídeos`} · ${avg}%</button>
+    ${S.act.open ? `<div class="act-panel">${L.map(a => `<div class="act-item" onclick="openActivity('${a.cid}','${encodeURIComponent(a.pid)}')">
+      ${avatar({ nombre: a.canal, color: a.color, miniatura: a.miniatura })}
+      <div style="min-width:0"><div class="act-t">${esc(a.title)}</div><div class="act-s">${esc(a.uploading ? 'Subiendo a YouTube' : [a.step || 'Preparando', (a.detail || '').replace(/^▶\s*/, '')].filter((x, i, l) => x && l.indexOf(x) === i).join(' · '))}</div><div class="act-bar"><i style="width:${a.uploading ? 100 : a.progress || 0}%"></i></div></div>
+      <span class="act-pct">${a.uploading ? '' : (a.progress || 0) + '%'}</span></div>`).join('')}${L.length > 1 ? `<button class="btn sm block" style="margin-top:6px" onclick="S.act.open=false;el_sig_reset();go('#/produccion')">Ver todos en una vista →</button>` : ''}</div>` : ''}`;
+}
+/* ================= resumen general ================= */
+async function refreshIdentity() {
+  // el servidor actualiza nombre/logo de YouTube al pedir las cifras: aquí se vuelve a leer para repintar logos
+  if (!S.cid) { await loadChans(); return; }
+  const before = S.ch?.youtube?.miniatura;
+  S.ch = await api(P()).catch(() => S.ch); await loadChans();
+  const av = document.querySelector('.chead .avatar');
+  if (av && S.ch.youtube?.miniatura !== before) { const t = document.createElement('div'); t.innerHTML = avatar({ nombre: S.ch.nombre, color: S.ch.color, miniatura: S.ch.youtube?.miniatura }); av.replaceWith(t.firstElementChild); }
+}
+async function viewHome(refresh) {
+  const view = $('#view');
+  if (!refresh && !view._home) view.innerHTML = '<div class="home-top"><div class="skel" style="height:230px"></div><div class="skel" style="height:230px"></div></div><div class="grid cols-3" style="margin-top:14px">' + '<div class="skel" style="height:190px"></div>'.repeat(3) + '</div>';
+  const D = await api(`/api/dashboard${refresh ? '?refresh=true' : ''}`).catch(e => ({ error: e.message }));
+  if (S.view !== 'home') return;
+  if (refresh) await refreshIdentity();
+  if (D.error) { view.innerHTML = `<div class="alert">${esc(D.error)}</div>`; return; }
+  const T = D.total, conn = D.canales.filter(c => c.conectado);
+  if (!conn.length) { view.innerHTML = `<h1>Resumen general</h1><div class="card" style="margin-top:20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="margin:0 0 4px">Conecta tus canales a YouTube</h2><div class="muted small">Aquí verás las cifras de todos juntos: suscriptores, visualizaciones, vídeos y el avance hacia tu meta mensual.</div></div><button class="btn primary" onclick="go('#/c/${S.chans[0]?.id}/ajustes')">Conectar</button></div>`; return; }
+  view._home = true;
+  const measured = D.medido, month = measured ? T.mes : T.recientes_30d, proj = measured ? T.proyeccion : T.recientes_30d;
+  const pct = Math.min(100, month / D.meta * 100), projPct = Math.min(100, proj / D.meta * 100);
+  const need = Math.round(D.meta / 30), rate = measured ? Math.round(T.mes / Math.max(1, T.dias)) : Math.round(T.recientes_30d / 30);
+  const missing = Math.max(0, D.meta - month);
+  const share = Math.round(D.meta / conn.length);
+  const maxV = Math.max(1, ...conn.map(c => c.vistas)), totalV = Math.max(1, T.vistas);
+  const gains = D.diario, maxG = Math.max(1, ...gains.map(g => g.vistas));
+  const ymax = Math.max(maxG, Math.min(need, maxG * 3)), showNeed = need <= ymax;
+  const when = iso => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  const chanMonth = c => D.medido ? c.mes.vistas : c.recientes_30d;
+  const bars = gains.length >= 2
+    ? `<div class="chart"><div class="chart-y"><span>${fmtN(Math.round(ymax))}</span><span>${fmtN(Math.round(ymax / 2))}</span><span>0</span></div>
+        <div class="chart-area">${showNeed ? `<div class="need-line" style="bottom:${need / ymax * 100}%"><span>Ritmo para la meta · ${fmtN(need)}/día</span></div>` : ''}
+        <div class="bars">${gains.map(g => `<i title="${when(g.fecha)}: ${g.vistas.toLocaleString('es')} vistas" style="height:${Math.max(2, Math.min(100, g.vistas / ymax * 100))}%"></i>`).join('')}</div>
+        <div class="chart-x"><span>${when(gains[0].fecha)}</span><span>${when(gains[gains.length - 1].fecha)}</span></div></div></div>`
+    : `<div class="chart ghost"><div class="bars">${Array.from({ length: 30 }, (_, k) => `<i style="height:${18 + 40 * Math.abs(Math.sin(k / 3.1))}%"></i>`).join('')}</div>
+        <div class="ghost-msg"><b>La gráfica empieza mañana</b><span>La app guarda una foto de tus cifras cada día que la abres. Con dos días ya dibuja el ritmo.</span></div></div>`;
+  view.innerHTML = `
+    <div class="row" style="margin-bottom:16px"><div><div class="eyebrow">Todos tus canales · ${D.canales.length}</div><h1 style="margin-top:4px">Resumen general</h1></div><span class="spacer"></span>
+      <button class="btn sm" onclick="viewHome(true)" title="Pedir las cifras otra vez a YouTube">↻ Actualizar</button></div>
+    ${D.errores.length ? `<div class="alert">${D.errores.map(esc).join('<br>')}</div>` : ''}
+    <div class="home-top">
+      <div class="card goal">
+        <div class="row" style="align-items:flex-start"><div><div class="eyebrow">Meta mensual de visualizaciones</div>
+          <div class="goal-num">${fmtN(month)}<span> de <input type="text" class="goal-in" value="${D.meta.toLocaleString('es')}" onchange="saveGoal(this)" title="Pulsa para cambiar la meta"> al mes</span></div></div>
+          <span class="spacer"></span><div class="goal-pct">${pct < 10 ? pct.toFixed(1) : Math.round(pct)}<small>%</small></div></div>
+        <div class="goal-bar"><i style="width:${pct}%"></i>${projPct > pct ? `<b style="left:${projPct}%" title="Proyección a 30 días"></b>` : ''}
+          ${[25, 50, 75].map(m => `<u style="left:${m}%"></u>`).join('')}</div>
+        <div class="goal-scale"><span>0</span><span>${fmtN(D.meta / 4)}</span><span>${fmtN(D.meta / 2)}</span><span>${fmtN(D.meta * .75)}</span><span>${fmtN(D.meta)}</span></div>
+        <div class="goal-facts">
+          <div><b>${fmtN(missing)}</b><span>vistas que faltan</span></div>
+          <div><b>${fmtN(rate)}<small>/día</small></b><span>ritmo ${measured ? 'actual' : 'estimado'}</span></div>
+          <div><b>${fmtN(need)}<small>/día</small></b><span>ritmo necesario</span></div>
+          <div><b>${fmtN(proj)}</b><span>proyección a 30 días</span></div>
+        </div>
+        <div class="small dim" style="margin-top:12px">${measured ? `Calculado con las vistas ganadas en los últimos ${T.dias} días.` : `Aún no hay histórico: de momento se cuentan las vistas de lo publicado en los últimos 30 días. La app guarda una foto de tus cifras cada día que la abres y desde mañana medirá el ritmo real.`}</div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>Visualizaciones totales</span><b>${fmtN(T.vistas)}</b></div>
+        <div class="kpi"><span>Suscriptores</span><b>${fmtN(T.suscriptores)}</b></div>
+        <div class="kpi"><span>Vídeos publicados</span><b>${fmtN(T.videos)}</b></div>
+        <div class="kpi"><span>Canales conectados</span><b>${conn.length}<small>/${D.canales.length}</small></b></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Visualizaciones por día</h2><span class="spacer"></span><span class="dim small">todos los canales</span></div>${bars}</div>
+    <div class="row" style="margin:26px 0 12px"><h2 style="margin:0">Canales</h2><span class="spacer"></span><span class="dim small">Cada canal debería aportar unas ${fmtN(share)} vistas al mes para llegar a la meta</span></div>
+    <div class="chan-grid">${D.canales.map(c => { const m = chanMonth(c); return `<a class="chan-card" href="#/c/${c.id}/stats" style="--c:${esc(c.color)}">
+        <div class="row" style="flex-wrap:nowrap;gap:12px">${avatar(c)}<div style="min-width:0;flex:1"><div class="cc-name">${esc(c.nombre)}</div><div class="dim small">${c.conectado ? `${fmtN(c.videos)} vídeos públicos${c.obsoleto ? ` · <span style="color:var(--warn)" title="YouTube no respondió: son las últimas cifras buenas">cifras de las ${esc(c.actualizado)}</span>` : ''}` : 'Sin conectar'}</div></div>${c.error ? '<span class="badge err" title="' + esc(c.error) + '">Error</span>' : c.conectado ? `<div class="cc-share" title="Parte de las visualizaciones totales">${Math.round(c.vistas / totalV * 100)}%</div>` : ''}</div>
+        ${c.error ? `<div class="small muted" style="margin-top:14px">No se pudieron leer sus cifras: ${esc(c.error)} Entra en Ajustes del canal y vuelve a conectar YouTube.</div>` : c.conectado ? `<div class="cc-nums"><div><b>${fmtN(c.vistas)}</b><span>vistas</span></div><div><b>${fmtN(c.suscriptores)}</b><span>suscriptores</span></div><div><b>${fmtN(m)}</b><span>este mes${D.medido ? '' : '*'}</span></div></div>
+        <div class="cc-goal"><div class="small dim" style="display:flex;justify-content:space-between"><span>Hacia su parte de la meta</span><span>${Math.min(100, Math.round(m / share * 100))}%</span></div><div class="cc-bar"><i style="width:${Math.min(100, m / share * 100)}%"></i></div></div>`
+          : `<div class="small muted" style="margin-top:14px">Conéctalo en Ajustes del canal para ver sus cifras.</div>`}</a>`; }).join('')}</div>
+    ${!D.medido ? '<div class="dim small" style="margin-top:8px">* Aún sin histórico en todos los canales: de momento el «mes» son las vistas de lo publicado en los últimos 30 días, igual para todos.</div>' : ''}
+    <div class="row" style="margin:26px 0 12px"><h2 style="margin:0">Vídeos con más vistas</h2><span class="spacer"></span><span class="dim small">de los más recientes de cada canal</span></div>
+    ${D.top.length ? `<div class="top-grid">${D.top.map((v, k) => `<a class="top-card" href="https://youtu.be/${v.id}" target="_blank">
+        <div class="top-thumb"><img src="${esc(v.miniatura)}" alt="" loading="lazy"><span class="top-rank">${k + 1}</span><span class="top-views">${fmtN(v.vistas)} vistas</span></div>
+        <div class="top-t">${esc(v.titulo)}</div>
+        <div class="row small dim" style="gap:8px;margin-top:4px"><span class="dot" style="background:${esc(v.color)}"></span>${esc(v.canal)} · ${fmtN(v.likes)} ♥ · ${when(v.fecha)}</div></a>`).join('')}</div>` : '<div class="empty">Aún no hay vídeos publicados</div>'}`;
+}
+async function saveGoal(inp) {
+  const n = parseInt(inp.value.replace(/\D/g, ''), 10);
+  if (!n) return toast('Pon un número', 'err');
+  await saveSet({ meta_vistas_mes: n }); viewHome(true);
+}
+
+/* vista completa de producción: una tarjeta por vídeo en curso, de todos los canales */
+function viewActivity() {
+  const L = S.act.list, view = $('#view');
+  const cards = L.map(a => {
+    const cur = STEPS.indexOf(a.step), id = `${a.cid}/${encodeURIComponent(a.pid)}`;
+    return `<div class="prod-card" style="--c:${esc(a.color)}">
+      <div class="row" style="flex-wrap:nowrap">${avatar({ nombre: a.canal, color: a.color, miniatura: a.miniatura })}<div style="min-width:0;flex:1"><div class="dim small">${esc(a.canal)}</div><div class="prod-title">${esc(a.title)}</div></div><div class="prod-pct">${a.uploading ? '↑' : (a.progress || 0) + '%'}</div></div>
+      ${a.uploading ? '<div class="small muted" style="margin-top:12px">Subiendo a YouTube…</div>' : `<div class="steps" style="margin:14px 0 10px">${STEPS.map((s, i) => `<div class="step ${i < cur ? 'done' : i === cur ? 'now' : ''}"><i>${i < cur ? '✓' : i + 1}</i>${s}</div>`).join('')}</div>`}
+      <div class="bar"><div style="width:${a.uploading ? 100 : a.progress || 0}%"></div></div>
+      <div class="small muted" style="margin-top:8px;min-height:20px">${esc((a.detail || '').replace(/^▶\s*/, ''))}</div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" onclick="go('#/c/${a.cid}/videos/${encodeURIComponent(a.pid)}')">Abrir vídeo</button>
+        ${a.uploading ? '' : `<button class="btn sm ghost" onclick="pauseFrom('${a.cid}','${encodeURIComponent(a.pid)}', this)">⏸ Pausar</button>`}</div></div>`;
+  }).join('');
+  const html = `<div class="eyebrow">Ahora mismo</div><h1 style="margin-top:4px">En producción</h1>
+    <p class="sub">${L.length ? `${L.length} ${L.length === 1 ? 'vídeo' : 'vídeos'} en marcha en todos tus canales. Se actualiza solo.` : 'No hay nada en producción en este momento.'}</p>
+    <div class="prod-grid" style="margin-top:20px">${cards || '<div class="empty">Cuando empieces a producir un vídeo, aparecerá aquí con su progreso.</div>'}</div>`;
+  if (view._prod === html) return; view._prod = html;
+  view.classList.add('quiet'); view.innerHTML = html;
+}
+async function pauseFrom(cid, pid, btn) {
+  btn.disabled = true; btn.textContent = 'Pausando…';
+  try { await api(`/api/channels/${cid}/projects/${pid}/pause`, { method: 'POST' }); toast('Pausando: se detiene en unos segundos'); } catch (e) { toast(e.message, 'err'); btn.disabled = false; }
+}
+function openActivity(cid, pid) { S.act.open = false; el_sig_reset(); go(`#/c/${cid}/videos/${pid}`); }
+function el_sig_reset() { const el = $('#activity'); if (el) el._sig = ''; }
+document.addEventListener('mousedown', e => { if (S.act.open && !e.target.closest('.activity')) { S.act.open = false; el_sig_reset(); drawActivity(); } });
+setInterval(pollActivity, 3000);
+
+/* ================= apagar y reiniciar ================= */
+async function appPower(action) {
+  const busy = (S.act?.list || []).length;
+  const what = action === 'apagar' ? 'apagar' : 'reiniciar';
+  if (busy ? !confirm(`Hay ${busy} ${busy === 1 ? 'vídeo' : 'vídeos'} en producción. Se pausará${busy === 1 ? '' : 'n'} (no se pierde nada, luego pulsas «Reanudar»). ¿Quieres ${what} la app?`)
+           : action === 'apagar' && !confirm('¿Apagar Canal Central?')) return;
+  try { await api(`/api/app/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Canal': '1' } }); }
+  catch (e) { return toast(e.message, 'err'); }
+  coverScreen(action);
+}
+function coverScreen(action) {
+  S.off = true; clearInterval(S.timer);
+  const el = document.createElement('div'); el.className = 'cover-screen';
+  el.innerHTML = action === 'apagar'
+    ? '<img src="/favicon.svg" alt=""><h1>Canal Central está apagada</h1><p>Puedes cerrar esta ventana. Para volver a abrirla, usa el icono <b>Canal Central</b>.</p>'
+    : `<img src="/favicon.svg" alt=""><h1>${action === 'actualizar' ? 'Actualizada. Reiniciando…' : 'Reiniciando…'}</h1><div class="spin"></div><p>Unos segundos. La página se recarga sola.</p>`;
+  document.body.appendChild(el);
+  if (action === 'apagar') return;
+  const t0 = Date.now(); let down = false;
+  const wait = async () => {
+    const up = await fetch('/api/settings', { cache: 'no-store' }).then(r => r.ok).catch(() => false);
+    if (!up) down = true;
+    if (up && (down || Date.now() - t0 > 6000)) return location.reload();
+    if (Date.now() - t0 > 60000) { el.querySelector('p').textContent = 'Está tardando demasiado. Ciérrala y ábrela con el icono Canal Central.'; return; }
+    setTimeout(wait, 700);
+  };
+  setTimeout(wait, 1200);
+}
+
+/* ================= scroll suave ================= */
+// La rueda y el trackpad mueven un destino y la pantalla lo alcanza con inercia (en cualquier zona con scroll vertical).
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const moving = new Map(); let raf = 0, last = 0;
+  const canScroll = (el, dy) => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)
+    && (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0);
+  const step = now => {
+    const k = 1 - Math.exp(-Math.min(now - last, 50) / 110); last = now;
+    for (const [el, m] of moving) {
+      if (!el.isConnected || Math.abs(el.scrollTop - m.set) > 2) { moving.delete(el); continue; }  // otra cosa movió el scroll
+      m.pos += (m.to - m.pos) * k;
+      const done = Math.abs(m.to - m.pos) < 0.5;
+      el.scrollTop = done ? m.to : m.pos; m.set = el.scrollTop;
+      if (done) moving.delete(el);
+    }
+    raf = moving.size ? requestAnimationFrame(step) : 0;
+  };
+  addEventListener('wheel', e => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    let el = e.target instanceof Element ? e.target : null;
+    while (el && !canScroll(el, e.deltaY)) el = el.parentElement;
+    if (!el) return;
+    e.preventDefault();
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1);
+    let m = moving.get(el);
+    if (!m || Math.abs(el.scrollTop - m.set) > 2) m = { pos: el.scrollTop, to: el.scrollTop, set: el.scrollTop };
+    m.to = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, m.to + dy));
+    moving.set(el, m);
+    if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+  }, { passive: false });
+})();
+
+/* ================= actualizaciones ================= */
+async function checkUpdate() {
+  if (S.off || $('#update')) return;
+  const u = await api('/api/update').catch(() => null);
+  if (!u?.disponible || S.updateLater === u.nueva) return;
+  const el = document.createElement('div'); el.className = 'update-back'; el.id = 'update';
+  el.innerHTML = `<div class="update-box" role="dialog" aria-modal="true" aria-labelledby="upTitle">
+    <img src="/favicon.svg" alt=""><h2 id="upTitle">Hay una versión nueva</h2>
+    <p class="muted small">Versión ${esc(u.nueva)} · tienes la ${esc(u.actual)}</p>
+    ${u.notas ? `<div class="update-notes">${esc(u.notas)}</div>` : ''}
+    <p class="muted small" id="upMsg">Tarda menos de un minuto. Tus canales, claves y vídeos no se tocan.</p>
+    <div class="row" style="justify-content:center"><button class="btn ghost" id="upLater">Más tarde</button><button class="btn primary" id="upNow">Actualizar ahora</button></div></div>`;
+  document.body.appendChild(el);
+  $('#upLater').onclick = () => { S.updateLater = u.nueva; el.remove(); };
+  $('#upNow').onclick = async () => {
+    if ((S.act?.list || []).length && !confirm('Hay vídeos en producción. Se pausarán (luego pulsas «Reanudar»). ¿Actualizar ahora?')) return;
+    $('#upNow').disabled = $('#upLater').disabled = true;
+    $('#upMsg').textContent = 'Descargando e instalando… no cierres la app.'; $('#upNow').textContent = 'Actualizando…';
+    try { await api('/api/update', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Canal': '1' } }); }
+    catch (e) { $('#upMsg').textContent = e.message; $('#upLater').disabled = false; $('#upLater').textContent = 'Cerrar'; return; }
+    el.remove(); coverScreen('actualizar');
+  };
+}
+setTimeout(checkUpdate, 1500);
+setInterval(checkUpdate, 30 * 60 * 1000);
+
+/* ================= arranque ================= */
+(async () => {
+  S.set = await api('/api/settings'); applyTheme();
+  await loadChans();
+  await route();
+  setInterval(async () => {  // indicador de «produciendo» en la barra lateral
+    for (const c of S.chans) { if (c.id === S.cid && S.view === 'channel') continue;
+      const list = await api(`/api/channels/${c.id}/projects`).catch(() => []); S.running = S.running || {}; S.running[c.id] = list.some(p => p.running); }
+    drawRail();
+  }, 15000);
+})();
+</script>
+</body>
+</html>

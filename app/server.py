@@ -1,0 +1,798 @@
+"""Servidor local de Canal Central: http://localhost:8770 (solo accesible desde este ordenador)."""
+from __future__ import annotations
+
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import requests
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel
+
+from . import channels, export, presets, media, pipeline, schedule, settings, style, tts, updater, youtube
+from .script_parser import ScriptError
+
+settings.ensure_dirs()
+pipeline.recover_interrupted()
+app = FastAPI(title="Canal Central")
+# solo se responde a «localhost»: evita que una web externa hable con la app a través de trucos de DNS
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]"])
+STATIC = Path(__file__).parent / "static"
+
+
+# --- modelos ---------------------------------------------------------------------------------
+class ScriptIn(BaseModel):
+    script: str
+    tts: Optional[str] = None
+    mode: Optional[str] = None  # «shorts» = solo Shorts sueltos
+
+
+class ChannelIn(BaseModel):
+    nombre: str
+    plantilla: str = "general"
+    nicho: str = ""
+    idioma: str = "en"
+    color: str = ""
+
+
+class GptIn(BaseModel):
+    guionista: Optional[str] = None
+    ideas: Optional[str] = None
+
+
+class StatusIn(BaseModel):
+    state: Optional[str] = None  # None | "scheduled" | "published"
+
+
+class ShortIn(BaseModel):
+    upload: bool = True
+
+
+class ScheduleIn(BaseModel):
+    items: List[str]
+
+
+class ArchiveIn(BaseModel):
+    archived: bool = True
+
+
+class UploadIn(BaseModel):
+    privacy: str = "private"
+    publish_at: Optional[str] = None
+    shorts: bool = True
+    synthetic: bool = False
+
+
+class SecretIn(BaseModel):
+    json_text: str
+
+
+class OrderIn(BaseModel):
+    ids: List[str]
+
+
+# --- utilidades ------------------------------------------------------------------------------
+def _ch(cid: str) -> channels.Channel:
+    try:
+        return channels.get(cid)
+    except KeyError:
+        raise HTTPException(404, "Canal no encontrado")
+
+
+def _folder(ch: channels.Channel, pid: str) -> Path:
+    try:
+        return pipeline.project_folder(ch, pid)
+    except FileNotFoundError:
+        raise HTTPException(404, "Proyecto no encontrado")
+
+
+def _open(path: Path) -> None:
+    opener = "open" if sys.platform == "darwin" else "explorer" if sys.platform == "win32" else "xdg-open"
+    try:
+        subprocess.Popen([opener, str(path)])
+    except Exception:
+        pass
+
+
+def _meta(folder: Path) -> tuple[Path, dict]:
+    f = folder / "subida" / "metadatos.json"
+    if not f.exists():
+        raise HTTPException(400, "El vídeo aún no está terminado")
+    return f, json.loads(f.read_text(encoding="utf-8"))
+
+
+# --- páginas ---------------------------------------------------------------------------------
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/favicon.svg")
+@app.get("/favicon.ico")
+def favicon():
+    return FileResponse(STATIC / "favicon.svg", media_type="image/svg+xml")
+
+
+# --- ajustes globales ------------------------------------------------------------------------
+@app.get("/api/settings")
+def get_settings():
+    data = settings.public()
+    data["ffmpeg"] = media.available()
+    data["presets"] = presets.catalog()
+    try:
+        data["version"] = (settings.ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        data["version"] = "desarrollo"
+    data["idiomas"] = channels.LANGS
+    return data
+
+
+@app.put("/api/settings")
+def put_settings(body: Dict[str, Any]):
+    settings.save(body)
+    return settings.public()
+
+
+@app.post("/api/settings/google")
+def put_google_secret(body: SecretIn):
+    try:
+        return youtube.save_client_secret(body.json_text)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/settings/test/{name}")
+def test_key(name: str):
+    """Comprueba que una clave funciona (consultas que no gastan créditos)."""
+    try:
+        if name == "elevenlabs":
+            key = settings.get("elevenlabs_key")
+            r = requests.get("https://api.elevenlabs.io/v1/user/subscription", headers={"xi-api-key": key}, timeout=15) if key else None
+        elif name == "pexels":
+            key = settings.get("pexels_key")
+            r = requests.get("https://api.pexels.com/v1/search", params={"query": "nature", "per_page": 1},
+                             headers={"Authorization": key}, timeout=15) if key else None
+        elif name == "pixabay":
+            key = settings.get("pixabay_key")
+            r = requests.get("https://pixabay.com/api/", params={"key": key, "q": "nature", "per_page": 3}, timeout=15) if key else None
+        else:
+            raise HTTPException(404, "Clave desconocida")
+    except requests.RequestException as e:
+        return {"ok": False, "detalle": f"No se pudo conectar ({type(e).__name__}). ¿Hay internet?"}
+    if r is None:
+        return {"ok": False, "detalle": "Aún no has puesto esta clave."}
+    if r.status_code in (401, 403):
+        return {"ok": False, "detalle": "La clave no es válida: revisa que la has copiado entera, sin espacios."}
+    if r.status_code != 200:
+        return {"ok": False, "detalle": f"El servicio respondió {r.status_code}. Prueba de nuevo en un minuto."}
+    return {"ok": True, "detalle": "La clave funciona."}
+
+
+@app.get("/api/elevenlabs")
+def elevenlabs_info():
+    """Voces de la cuenta y caracteres que quedan este mes (consultarlo es gratis)."""
+    key = settings.get("elevenlabs_key")
+    if not key:
+        return {"ok": False, "voices": [], "error": "Sin clave"}
+    try:
+        voices = tts.list_voices()
+        sub = requests.get("https://api.elevenlabs.io/v1/user/subscription", headers={"xi-api-key": key}, timeout=15)
+        info = sub.json() if sub.ok else {}
+        return {"ok": True, "voices": voices, "used": info.get("character_count"), "limit": info.get("character_limit"),
+                "reset": info.get("next_character_count_reset_unix"), "plan": info.get("tier")}
+    except Exception as e:
+        return {"ok": False, "voices": [], "error": str(e)[:200]}
+
+
+_kokoro_install: dict = {"state": None, "error": None}
+
+
+@app.get("/api/kokoro")
+def kokoro_info():
+    return {"installed": tts.kokoro_installed(), "installing": _kokoro_install["state"] == "installing",
+            "error": _kokoro_install["error"], "voices": [{"id": k, "nombre": v} for k, v in tts.KOKORO_VOICES]}
+
+
+@app.post("/api/kokoro/install")
+def kokoro_install():
+    """Instala Kokoro (voz gratis local, ~1 GB) en segundo plano."""
+    if tts.kokoro_installed() or _kokoro_install["state"] == "installing":
+        return kokoro_info()
+
+    def work():
+        _kokoro_install.update(state="installing", error=None)
+        cmds = [[sys.executable, "-m", "pip", "install", "-q", "kokoro", "soundfile"]]
+        uv = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+        cmds.append([uv, "pip", "install", "--python", sys.executable, "-q", "kokoro", "soundfile"])
+        err = ""
+        for cmd in cmds:
+            try:
+                res = subprocess.run(cmd, capture_output=True, text=True)
+            except OSError as e:
+                err = str(e)
+                continue
+            if res.returncode == 0:
+                import importlib
+                importlib.invalidate_caches()
+                _kokoro_install.update(state="done", error=None)
+                return
+            err = (res.stderr or res.stdout)[-400:]
+        _kokoro_install.update(state="error", error=err or "No se pudo instalar Kokoro")
+
+    threading.Thread(target=work, daemon=True).start()
+    return {**kokoro_info(), "installing": True}
+
+
+@app.get("/api/kokoro/preview/{voice}")
+def kokoro_preview(voice: str):
+    if not tts.kokoro_installed():
+        raise HTTPException(400, "Kokoro no está instalado")
+    try:
+        return FileResponse(tts.kokoro_preview(voice, settings.CACHE_DIR / "voces"), media_type="audio/wav")
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+@app.get("/api/sounds")
+def sounds():
+    return media.sounds()
+
+
+@app.post("/api/sounds/{name}")
+def test_sound(name: str):
+    media.play_sound(name)
+    return {"ok": True}
+
+
+@app.get("/api/fonts")
+def fonts():
+    return style.available()
+
+
+@app.post("/api/fonts/open")
+def open_fonts():
+    settings.FONTS_DIR.mkdir(parents=True, exist_ok=True)
+    _open(settings.FONTS_DIR)
+    return {"ok": True}
+
+
+# --- canales ---------------------------------------------------------------------------------
+@app.get("/api/channels")
+def list_channels():
+    return [c.summary() for c in channels.list_channels()]
+
+
+@app.post("/api/channels")
+def create_channel(body: ChannelIn):
+    if not body.nombre.strip():
+        raise HTTPException(400, "Ponle un nombre al canal")
+    ch = channels.create(body.nombre, body.plantilla, body.nicho, body.idioma, body.color)
+    return ch.summary()
+
+
+@app.post("/api/channels/order")
+def order_channels(body: OrderIn):
+    for n, cid in enumerate(body.ids):
+        ch = _ch(cid)
+        ch.data["orden"] = n
+        ch.save()
+    return {"ok": True}
+
+
+@app.get("/api/channels/{cid}")
+def get_channel(cid: str):
+    ch = _ch(cid)
+    return {"id": ch.id, **ch.data, "rutas": {"proyectos": str(ch.projects_dir), "exportar": str(ch.export_dir),
+            "musica": str(ch.music_dir), "imagenes": str(ch.local_dir)},
+            "musica": [{"nombre": p.stem, "credito": p.with_suffix(".credit.txt").exists()} for p in ch.music_tracks()],
+            "youtube_estado": youtube.status(ch)}
+
+
+@app.put("/api/channels/{cid}")
+def put_channel(cid: str, body: Dict[str, Any]):
+    ch = _ch(cid)
+    ch.update(body)
+    return get_channel(cid)
+
+
+@app.delete("/api/channels/{cid}")
+def delete_channel(cid: str):
+    ch = _ch(cid)
+    if any(p["running"] for p in pipeline.list_projects(ch)):
+        raise HTTPException(400, "Hay un vídeo de este canal produciéndose. Espera a que termine.")
+    dest = channels.remove(ch)
+    return {"where": str(dest)}
+
+
+@app.post("/api/channels/{cid}/open/{what}")
+def open_channel_folder(cid: str, what: str):
+    ch = _ch(cid)
+    path = {"musica": ch.music_dir, "imagenes": ch.local_dir, "proyectos": ch.projects_dir,
+            "exportar": ch.export_dir}.get(what)
+    if not path:
+        raise HTTPException(404, "Carpeta desconocida")
+    path.mkdir(parents=True, exist_ok=True)
+    _open(path)
+    return {"ok": True}
+
+
+@app.get("/api/channels/{cid}/style-preview")
+def style_preview(cid: str, kind: str = "card", t: str = ""):
+    """Muestra del estilo del canal: rótulo de capítulo o subtítulos, sobre un fondo de prueba."""
+    from PIL import Image, ImageOps
+    from . import captions, render
+    ch = _ch(cid)
+    rc = render.RenderCtx(ch)
+    tmp = settings.CACHE_DIR / f"preview_{cid}"
+    tmp.mkdir(parents=True, exist_ok=True)
+    vertical = kind == "short"
+    w, h = (1080, 1920) if vertical else (1920, 1080)
+    bg = Image.new("RGB", (w, h), rc.look.ink)
+    # una foto de prueba si el canal ya tiene material descargado; si no, el color de fondo del canal
+    sample = next(iter(sorted(ch.projects_dir.glob("*/trabajo/img/*/*.jpg"))), None) if ch.projects_dir.exists() else None
+    if sample:
+        try:
+            bg = ImageOps.fit(Image.open(sample).convert("RGB"), (w, h))
+        except Exception:
+            pass
+    if kind == "cover":
+        with_chapter = ch.montaje.get("rotulos_capitulo", True) and ch.montaje.get("portada_capitulo", True)
+        png = render.chapter_card(rc, tmp / "cover.png", 1, "The First Signal" if with_chapter else "",
+                                  place="Somewhere · 1185 BCE" if with_chapter and rc.classic else "",
+                                  cover="The Title of Your Video Goes Here")
+        pos = (0, 0)
+    elif kind == "card":
+        png = render.chapter_card(rc, tmp / "card.png", 3, "The Edge of the Known",
+                                  place="Somewhere · 1185 BCE" if rc.classic else "")
+        pos = (0, 0)
+    elif kind == "short":
+        png = captions._caption_png(rc.look, "Nobody expected what came next", (w, h), tmp / "short.png", 2)
+        pos = (0, 0)
+    else:
+        png = captions._caption_png(rc.look, "Far beyond Neptune, a small world keeps its secrets.", (w, captions.LONG_STRIP),
+                                    tmp / "sub.png", frozenset({2}))
+        pos = (0, h - captions.LONG_STRIP)
+    layer = Image.open(png)
+    bg.paste(layer, pos, layer)
+    buf = io.BytesIO()
+    bg.convert("RGB").save(buf, "JPEG", quality=85)
+    return Response(buf.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+# --- GPT ---------------------------------------------------------------------------------------
+@app.get("/api/channels/{cid}/gpt")
+def get_gpt(cid: str):
+    ch = _ch(cid)
+    return {"guionista": ch.gpt_text("guionista"), "ideas": ch.gpt_text("ideas")}
+
+
+@app.put("/api/channels/{cid}/gpt")
+def put_gpt(cid: str, body: GptIn):
+    ch = _ch(cid)
+    for kind in ("guionista", "ideas"):
+        text = getattr(body, kind)
+        if text is not None:
+            ch.set_gpt_text(kind, text)
+    return get_gpt(cid)
+
+
+@app.post("/api/channels/{cid}/gpt/reset/{kind}")
+def reset_gpt(cid: str, kind: str):
+    ch = _ch(cid)
+    if kind not in ("guionista", "ideas"):
+        raise HTTPException(404, "Tipo desconocido")
+    ch.set_gpt_text(kind, channels.gpt_from_template(kind, ch))
+    return get_gpt(cid)
+
+
+# --- YouTube -----------------------------------------------------------------------------------
+@app.get("/api/channels/{cid}/youtube")
+def yt_status(cid: str):
+    ch = _ch(cid)
+    return youtube.status(ch)
+
+
+@app.post("/api/channels/{cid}/youtube/connect")
+def yt_connect(cid: str):
+    ch = _ch(cid)
+    if not settings.CLIENT_SECRET.exists():
+        raise HTTPException(400, "Primero sube la credencial de Google en Ajustes > YouTube.")
+    youtube.connect(ch)
+    return {"ok": True}
+
+
+@app.post("/api/channels/{cid}/youtube/disconnect")
+def yt_disconnect(cid: str):
+    youtube.disconnect(_ch(cid))
+    return {"ok": True}
+
+
+_last_sync: dict = {}
+
+
+@app.post("/api/channels/{cid}/sync")
+def sync_channel(cid: str, force: bool = False):
+    """Sincroniza con YouTube lo que hay programado (máximo una vez cada 5 minutos salvo que se fuerce)."""
+    import time
+    ch = _ch(cid)
+    if not ch.token_file.exists():
+        return {"ok": False, "motivo": "sin conectar"}
+    if not force and time.time() - _last_sync.get(cid, 0) < 300:
+        return {"ok": True, "cache": True}
+    try:
+        res = pipeline.sync_youtube(ch)
+    except Exception as e:
+        raise HTTPException(502, str(e)[:300])
+    _last_sync[cid] = time.time()
+    return {"ok": True, **res}
+
+
+@app.get("/api/dashboard")
+def dashboard(refresh: bool = False):
+    """Resumen de todos los canales juntos. Las cifras salen de la misma fuente que las estadísticas de cada canal."""
+    from . import history
+    chans, top = [], []
+    goal = int(settings.get("meta_vistas_mes") or 500000)
+    for ch in channels.list_channels():
+        row = {"id": ch.id, "nombre": ch.name, "color": ch.data["color"], "miniatura": ch.data["youtube"].get("miniatura", ""),
+               "conectado": ch.token_file.exists(), "error": "", "suscriptores": 0, "vistas": 0, "videos": 0, "recientes_30d": 0,
+               "mes": {"vistas": 0, "dias": 0, "proyeccion": 0}}
+        if row["conectado"]:
+            try:
+                st = youtube.stats(ch, refresh)
+                row.update(suscriptores=st["suscriptores"], vistas=st["vistas"], videos=st["videos"], recientes_30d=st["nuevos_30d"],
+                           mes=history.month_views(ch.id), actualizado=st["actualizado"], obsoleto=bool(st.get("obsoleto")))
+                top += [{**v, "canal": ch.name, "color": ch.data["color"], "cid": ch.id} for v in youtube.cached_videos(ch)]
+            except Exception as e:
+                row["error"] = str(e)[:200]
+        chans.append(row)
+    ok = [c for c in chans if c["conectado"] and not c["error"]]
+    # el ritmo real solo se usa cuando TODOS los canales tienen histórico; si no, todos usan el mismo cálculo provisional
+    medido = bool(ok) and all(c["mes"]["dias"] >= 1 for c in ok)
+    return {"meta": goal, "canales": chans, "medido": medido,
+            "errores": [f"{c['nombre']}: {c['error']}" for c in chans if c["error"]],
+            "total": {"suscriptores": sum(c["suscriptores"] for c in ok), "vistas": sum(c["vistas"] for c in ok),
+                      "videos": sum(c["videos"] for c in ok),
+                      "mes": sum(c["mes"]["vistas"] for c in ok), "proyeccion": sum(c["mes"]["proyeccion"] for c in ok),
+                      "dias": min((c["mes"]["dias"] for c in ok), default=0),
+                      "recientes_30d": sum(c["recientes_30d"] for c in ok)},
+            "diario": history.daily_gains([c["id"] for c in ok]),
+            "top": sorted(top, key=lambda v: -v["vistas"])[:8]}
+
+
+@app.get("/api/channels/{cid}/videos")
+def channel_videos(cid: str, page: str = "", refresh: bool = False):
+    """Todos los vídeos subidos al canal en YouTube, con sus cifras (paginado)."""
+    ch = _ch(cid)
+    if not ch.token_file.exists():
+        raise HTTPException(400, "Este canal no está conectado a YouTube.")
+    try:
+        return youtube.channel_videos(ch, page or None, refresh=refresh)
+    except Exception as e:
+        raise HTTPException(502, str(e)[:300])
+
+
+@app.get("/api/channels/{cid}/thumb/{pid}/{n}")
+def piece_thumb(cid: str, pid: str, n: int):
+    """Miniatura de una pieza programada: la miniatura del vídeo si existe; si no, un fotograma del propio vídeo."""
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    out = folder / "subida"
+    if n == 0 and (out / "miniatura.jpg").exists():
+        return FileResponse(out / "miniatura.jpg", media_type="image/jpeg")
+    src = out / ("video.mp4" if n == 0 else f"shorts/short_{n}.mp4")
+    dest = settings.CACHE_DIR / "miniaturas" / cid / f"{pid}_{n}.jpg"
+    if not src.exists():  # el vídeo ya no está en el disco (limpieza): vale la copia guardada o, si no, la de YouTube
+        if not dest.exists():
+            yt = {}
+            try:
+                yt = json.loads((out / "youtube.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+            ids = [yt.get("video")] + list(yt.get("shorts") or [])
+            vid = ids[n] if n < len(ids) else None
+            if not vid:
+                raise HTTPException(404, "Sin vídeo")
+            r = requests.get(f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg", timeout=15)
+            if r.status_code != 200:  # los vídeos privados no tienen miniatura pública
+                raise HTTPException(404, "Sin miniatura")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(r.content)
+        return FileResponse(dest, media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+    if not dest.exists() or dest.stat().st_mtime < src.stat().st_mtime:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            media.run(["ffmpeg", "-y", "-ss", "4", "-i", str(src), "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", str(dest)])
+        except media.MediaError:
+            media.run(["ffmpeg", "-y", "-i", str(src), "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", str(dest)])
+    return FileResponse(dest, media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
+
+@app.get("/api/channels/{cid}/stats")
+def channel_stats(cid: str, refresh: bool = False):
+    ch = _ch(cid)
+    out = {"local": pipeline.channel_counts(ch), "youtube": None, "error": None}
+    if ch.token_file.exists():
+        try:
+            out["youtube"] = youtube.stats(ch, refresh)
+        except Exception as e:
+            out["error"] = str(e)[:300]
+    return out
+
+
+# --- proyectos ---------------------------------------------------------------------------------
+@app.post("/api/preview")
+def preview(body: ScriptIn):
+    try:
+        return pipeline.preview(body.script)
+    except ScriptError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/app/{action}")
+def app_power(action: str, x_canal: str = Header("")):
+    """Apagar o reiniciar la app desde la propia app. La cabecera X-Canal impide que otra web pueda hacerlo."""
+    if action not in ("apagar", "reiniciar") or x_canal != "1":
+        raise HTTPException(403, "No permitido")
+
+    _leave(action == "reiniciar")
+    return {"ok": True}
+
+
+def _leave(restart: bool) -> None:
+    """Cierra el servidor (pausando lo que se esté produciendo) y, si se pide, lo vuelve a arrancar."""
+    def work():
+        time.sleep(0.3)  # para que la respuesta llegue al navegador
+        pipeline.pause_all()
+        code = 0
+        if restart:
+            if os.environ.get("CANAL_CENTRAL_LANZADOR"):
+                code = 42  # el lanzador la vuelve a arrancar
+            else:  # arrancada desde una terminal: se lanza una copia que espera a que esta se cierre
+                kw = {"cwd": settings.ROOT, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+                if os.name == "nt":
+                    kw["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+                else:
+                    kw["start_new_session"] = True
+                subprocess.Popen([sys.executable, str(settings.ROOT / "lanzador.py"), "--servidor"], **kw)
+        os._exit(code)
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+@app.get("/api/update")
+def update_check():
+    return updater.check()
+
+
+_updating = threading.Lock()
+
+
+@app.post("/api/update")
+def update_apply(x_canal: str = Header("")):
+    if x_canal != "1":
+        raise HTTPException(403, "No permitido")
+    if not _updating.acquire(blocking=False):
+        raise HTTPException(409, "Ya se está actualizando")
+    try:
+        version = updater.apply()
+    except (RuntimeError, OSError) as e:
+        raise HTTPException(500, f"No se ha podido actualizar (todo sigue como estaba). {e}")
+    finally:
+        _updating.release()
+    _leave(True)
+    return {"version": version}
+
+
+@app.get("/api/activity")
+def activity():
+    """Lo que se está produciendo ahora mismo en cualquier canal."""
+    return pipeline.activity()
+
+
+@app.get("/api/channels/{cid}/projects")
+def projects(cid: str):
+    return pipeline.list_projects(_ch(cid))
+
+
+@app.post("/api/channels/{cid}/projects")
+def create_project(cid: str, body: ScriptIn):
+    ch = _ch(cid)
+    try:
+        folder = pipeline.create_project(ch, body.script, body.tts, body.mode)
+    except ScriptError as e:
+        raise HTTPException(400, str(e))
+    pipeline.start(ch, folder)
+    return {"id": folder.name}
+
+
+@app.get("/api/channels/{cid}/projects/{pid}")
+def project(cid: str, pid: str):
+    ch = _ch(cid)
+    return pipeline.project_detail(ch, _folder(ch, pid))
+
+
+@app.get("/api/channels/{cid}/projects/{pid}/script")
+def project_script(cid: str, pid: str):
+    ch = _ch(cid)
+    return {"script": (_folder(ch, pid) / "guion.txt").read_text(encoding="utf-8")}
+
+
+@app.get("/api/channels/{cid}/files/{pid}/{path:path}")
+def project_file(cid: str, pid: str, path: str):
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    f = (folder / path).resolve()
+    if folder not in f.parents or not f.is_file():
+        raise HTTPException(404, "Archivo no encontrado")
+    return FileResponse(f)
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/rerun")
+def rerun(cid: str, pid: str):
+    ch = _ch(cid)
+    pipeline.start(ch, _folder(ch, pid))
+    return {"ok": True}
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/pause")
+def pause(cid: str, pid: str):
+    ch = _ch(cid)
+    if not pipeline.pause(ch, _folder(ch, pid)):
+        raise HTTPException(409, "Ese vídeo no se está produciendo ahora mismo")
+    return {"ok": True}
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/open")
+def open_folder(cid: str, pid: str):
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    _open(folder / "subida" if (folder / "subida").exists() else folder)
+    return {"ok": True}
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/export")
+def export_project(cid: str, pid: str):
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    _meta(folder)
+    try:
+        dest = export.export_project(ch, folder)
+    except PermissionError as e:
+        raise HTTPException(500, f"macOS no deja escribir en {ch.export_dir}. Ve a Ajustes del Sistema > Privacidad y "
+                                 f"seguridad > Archivos y carpetas y da acceso a Terminal a Documentos. ({e})")
+    except Exception as e:
+        raise HTTPException(500, f"No se pudo guardar en {ch.export_dir}: {type(e).__name__}: {e}")
+    _open(dest)
+    return {"path": str(dest)}
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/reschedule")
+def reschedule(cid: str, pid: str):
+    """Busca el siguiente hueco libre sin pisar a otros vídeos del canal."""
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    f, meta = _meta(folder)
+    n = len(meta.get("shorts", []))
+    meta["schedule"] = (schedule.plan_shorts(ch, n, exclude=folder) if meta.get("kind") == "shorts"
+                        else schedule.plan(ch, n, exclude=folder))
+    f.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return meta["schedule"]
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/shorts/{n}")
+def short_upload(cid: str, pid: str, n: int, body: ShortIn):
+    """Decidir si un Short se sube o no (los que no, no ocupan día en el calendario ni se copian al guardar)."""
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    _, meta = _meta(folder)
+    if not 1 <= n <= len(meta.get("shorts", [])):
+        raise HTTPException(404, "Short desconocido")
+    skip = schedule.excluded_shorts(folder)
+    skip.discard(n) if body.upload else skip.add(n)
+    (folder / "subida" / "excluidos.json").write_text(json.dumps({"shorts": sorted(skip)}), encoding="utf-8")
+    return {"excluded": sorted(skip)}
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/schedule")
+def set_schedule(cid: str, pid: str, body: ScheduleIn):
+    """Guarda las fechas que tú has puesto (por ejemplo, las que programaste en YouTube)."""
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    f, meta = _meta(folder)
+    try:
+        meta["schedule"] = schedule.set_manual(ch, meta.get("schedule") or {"items": [], "tips": []}, body.items, exclude=folder)
+    except ValueError:
+        raise HTTPException(400, "Fecha no válida")
+    f.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return meta["schedule"]
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/status")
+def set_status(cid: str, pid: str, body: StatusIn):
+    """Marca el vídeo como programado o publicado (o lo vuelve a dejar pendiente)."""
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    f = folder / "subida" / "publicacion.json"
+    if body.state not in (None, "scheduled", "published"):
+        raise HTTPException(400, "Estado no válido")
+    if body.state is None:
+        f.unlink(missing_ok=True)
+    else:
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps({"state": body.state, "updated": datetime.now().isoformat(timespec="seconds")}), encoding="utf-8")
+    return {"publication": pipeline.publication(folder)}
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/archive")
+def archive(cid: str, pid: str, body: ArchiveIn):
+    """Archiva (oculta de la lista) o desarchiva un vídeo. No borra nada."""
+    ch = _ch(cid)
+    marker = _folder(ch, pid) / "archivado.json"
+    if body.archived:
+        marker.write_text("{}", encoding="utf-8")
+    else:
+        marker.unlink(missing_ok=True)
+    return {"archived": body.archived}
+
+
+@app.delete("/api/channels/{cid}/projects/{pid}")
+def delete_project(cid: str, pid: str):
+    """Mueve el proyecto a la Papelera de macOS (recuperable). Si no se puede, a datos/papelera/."""
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    if pipeline.is_running(ch, folder):
+        raise HTTPException(400, "Espera a que termine la producción antes de eliminarlo")
+    if sys.platform == "darwin":
+        script = f'tell application "Finder" to delete POSIX file "{folder}"'
+        res = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+        if res.returncode == 0 and not folder.exists():
+            return {"where": "Papelera"}
+    settings.TRASH_DIR.mkdir(parents=True, exist_ok=True)
+    dest = settings.TRASH_DIR / folder.name
+    n = 2
+    while dest.exists():
+        dest = settings.TRASH_DIR / f"{folder.name}-{n}"
+        n += 1
+    shutil.move(str(folder), str(dest))
+    return {"where": "papelera de la app"}
+
+
+@app.get("/api/channels/{cid}/calendar")
+def calendar(cid: str):
+    ch = _ch(cid)
+    return [{"iso": o["when"].isoformat(), "what": o["what"], "title": o["title"]} for o in schedule.booked(ch)]
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/upload")
+def upload(cid: str, pid: str, body: UploadIn):
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    if not ch.token_file.exists():
+        raise HTTPException(400, "Conecta antes este canal a YouTube (Ajustes del canal > YouTube).")
+    job = pipeline.Job(folder)
+
+    def work():
+        job.state["uploading"] = True
+        job.log("▶ Subiendo a YouTube")
+        try:
+            youtube.upload_project(ch, folder, body.privacy, body.publish_at or None, body.shorts, body.synthetic, log=job.log)
+            job.log("✅ Subida terminada")
+        except Exception as e:
+            job.log(f"❌ Error al subir: {e}")
+        finally:
+            job.state["uploading"] = False
+            job.save()
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"ok": True}
