@@ -19,7 +19,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from . import channels, export, presets, media, pipeline, schedule, settings, style, tts, updater, youtube
+from . import channels, export, presets, media, pipeline, schedule, settings, style, translate, tts, updater, youtube
 from .script_parser import ScriptError
 
 settings.ensure_dirs()
@@ -60,6 +60,18 @@ class ShortIn(BaseModel):
 
 class ScheduleIn(BaseModel):
     items: List[str]
+
+
+class PieceDateIn(BaseModel):
+    n: int = 0          # 0 = vídeo largo, k = Short k (en «Solo Shorts», k = Short k también)
+    iso: str            # nueva fecha y hora
+    youtube_id: str = ""  # para lo programado solo en YouTube (sin proyecto)
+
+
+class ReorderIn(BaseModel):
+    desde: str
+    incluir_subidos: bool = False
+    aplicar: bool = False
 
 
 class ArchiveIn(BaseModel):
@@ -134,6 +146,7 @@ def get_settings():
     except OSError:
         data["version"] = "desarrollo"
     data["idiomas"] = channels.LANGS
+    data["idiomas_traduccion"] = translate.LANGS
     return data
 
 
@@ -403,11 +416,11 @@ def yt_status(cid: str):
 
 
 @app.post("/api/channels/{cid}/youtube/connect")
-def yt_connect(cid: str):
+def yt_connect(cid: str, force: bool = False):
     ch = _ch(cid)
     if not settings.CLIENT_SECRET.exists():
         raise HTTPException(400, "Primero sube la credencial de Google en Ajustes > YouTube.")
-    youtube.connect(ch)
+    youtube.connect(ch, force=force)  # force=True: vuelve a pedir permisos aunque ya esté conectado (p. ej. para Analytics)
     return {"ok": True}
 
 
@@ -418,6 +431,22 @@ def yt_disconnect(cid: str):
 
 
 _last_sync: dict = {}
+
+
+@app.post("/api/channels/{cid}/youtube/translate")
+def translate_existing(cid: str, overwrite: bool = False):
+    ch = _ch(cid)
+    if not ch.token_file.exists():
+        raise HTTPException(400, "Conecta antes este canal a YouTube.")
+    if youtube.translate_status(ch).get("state") == "running":
+        return {"ok": True}
+    threading.Thread(target=youtube.translate_existing, args=(ch, overwrite), daemon=True).start()
+    return {"ok": True}
+
+
+@app.get("/api/channels/{cid}/youtube/translate")
+def translate_existing_status(cid: str):
+    return youtube.translate_status(_ch(cid))
 
 
 @app.post("/api/channels/{cid}/sync")
@@ -445,13 +474,13 @@ def dashboard(refresh: bool = False):
     goal = int(settings.get("meta_vistas_mes") or 500000)
     for ch in channels.list_channels():
         row = {"id": ch.id, "nombre": ch.name, "color": ch.data["color"], "miniatura": ch.data["youtube"].get("miniatura", ""),
-               "conectado": ch.token_file.exists(), "error": "", "suscriptores": 0, "vistas": 0, "videos": 0, "recientes_30d": 0,
+               "conectado": ch.token_file.exists(), "analytics": youtube.has_analytics(ch), "analytics_error": "", "error": "", "suscriptores": 0, "vistas": 0, "videos": 0, "recientes_30d": 0,
                "mes": {"vistas": 0, "dias": 0, "proyeccion": 0}}
         if row["conectado"]:
             try:
                 st = youtube.stats(ch, refresh)
                 row.update(suscriptores=st["suscriptores"], vistas=st["vistas"], videos=st["videos"], recientes_30d=st["nuevos_30d"],
-                           mes=history.month_views(ch.id), actualizado=st["actualizado"], obsoleto=bool(st.get("obsoleto")))
+                           mes=history.month_views(ch.id), analytics_error=youtube.status(ch)["analytics_error"], actualizado=st["actualizado"], obsoleto=bool(st.get("obsoleto")))
                 top += [{**v, "canal": ch.name, "color": ch.data["color"], "cid": ch.id} for v in youtube.cached_videos(ch)]
             except Exception as e:
                 row["error"] = str(e)[:200]
@@ -459,7 +488,7 @@ def dashboard(refresh: bool = False):
     ok = [c for c in chans if c["conectado"] and not c["error"]]
     # el ritmo real solo se usa cuando TODOS los canales tienen histórico; si no, todos usan el mismo cálculo provisional
     medido = bool(ok) and all(c["mes"]["dias"] >= 1 for c in ok)
-    return {"meta": goal, "canales": chans, "medido": medido,
+    return {"meta": goal, "canales": chans, "medido": medido, "desde": history.STATS_FROM.isoformat(),
             "errores": [f"{c['nombre']}: {c['error']}" for c in chans if c["error"]],
             "total": {"suscriptores": sum(c["suscriptores"] for c in ok), "vistas": sum(c["vistas"] for c in ok),
                       "videos": sum(c["videos"] for c in ok),
@@ -516,6 +545,133 @@ def piece_thumb(cid: str, pid: str, n: int):
         except media.MediaError:
             media.run(["ffmpeg", "-y", "-i", str(src), "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", str(dest)])
     return FileResponse(dest, media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
+
+@app.get("/api/channels/{cid}/calendar")
+def channel_calendar(cid: str, month: str = ""):
+    ch = _ch(cid)
+    try:
+        y, m = (int(x) for x in month.split("-")) if month else (datetime.now().year, datetime.now().month)
+    except ValueError:
+        y, m = datetime.now().year, datetime.now().month
+    return pipeline.calendar(ch, y, max(1, min(12, m)))
+
+
+@app.get("/api/calendar")
+def general_calendar(month: str = ""):
+    """Calendario general: lo del mes de todos los canales juntos, cada pieza con su canal y su color.
+    En los días que vienen, marca qué canales aún no tienen nada (con una publicación al día, eso es un hueco)."""
+    try:
+        y, m = (int(x) for x in month.split("-")) if month else (datetime.now().year, datetime.now().month)
+    except ValueError:
+        y, m = datetime.now().year, datetime.now().month
+    m = max(1, min(12, m))
+    days: dict = {}
+    chans, today = [], datetime.now().date().isoformat()
+    for ch in channels.list_channels():
+        info = {"id": ch.id, "nombre": ch.name, "color": ch.data["color"], "modo": ch.pub.get("modo") or "diario",
+                "counts": {"video": 0, "short": 0, "pending": 0, "published": 0}, "error": ""}
+        try:
+            cal = pipeline.calendar(ch, y, m)
+        except Exception as e:  # un canal roto no tumba el calendario de los demás
+            info["error"] = str(e)[:200]
+            chans.append(info)
+            continue
+        info["counts"] = cal["counts"]
+        today = cal["today"]
+        for d, items in cal["days"].items():
+            for it in items:
+                days.setdefault(d, []).append({**it, "cid": ch.id})
+        chans.append(info)
+    for v in days.values():
+        v.sort(key=lambda x: (x["time"], x["cid"]))
+    return {"year": y, "month": m, "today": today, "days": days, "channels": chans}
+
+
+def _yt_reschedule(ch, vid: str, iso: str) -> str:
+    """Intenta mover también la fecha en YouTube. Devuelve qué pasó, para avisar en la interfaz."""
+    if not vid:
+        return ""
+    if not ch.token_file.exists():
+        return "YouTube no está conectado: cambia también la fecha en YouTube Studio."
+    try:
+        youtube.reschedule(ch, vid, iso)
+        return "ok"
+    except Exception as e:
+        return f"No se pudo cambiar en YouTube: {str(e)[:200]}"
+
+
+@app.post("/api/channels/{cid}/calendar/move")
+def calendar_move(cid: str, body: PieceDateIn):
+    """Mueve una pieza a otro día u hora desde el calendario (y en YouTube si ya está subida y programada)."""
+    ch = _ch(cid)
+    try:
+        when = datetime.fromisoformat(body.iso)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=schedule._tz(ch))
+    except ValueError:
+        raise HTTPException(400, "Fecha no válida")
+    if when <= datetime.now(when.tzinfo):
+        raise HTTPException(400, "Elige una fecha en el futuro")
+    return _calendar_move_external(ch, body, when.isoformat())
+
+
+def _calendar_move_external(ch, body: PieceDateIn, iso: str) -> dict:
+    """Lo programado solo en YouTube (sin proyecto en la app)."""
+    yt_note = _yt_reschedule(ch, body.youtube_id, iso)
+    if yt_note != "ok":
+        raise HTTPException(400, yt_note or "Falta el vídeo de YouTube")
+    f = ch.dir / "yt_programados.json"
+    try:
+        rows = json.loads(f.read_text(encoding="utf-8"))
+        for r in rows:
+            if r.get("id") == body.youtube_id:
+                r["iso"] = iso
+        f.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+    return {"youtube": "ok", "note": "Fecha cambiada en YouTube."}
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/move")
+def project_piece_move(cid: str, pid: str, body: PieceDateIn):
+    """Mueve un vídeo o Short de un proyecto a otro día u hora (desde el calendario)."""
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    f, meta = _meta(folder)
+    try:
+        when = datetime.fromisoformat(body.iso)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=schedule._tz(ch))
+    except ValueError:
+        raise HTTPException(400, "Fecha no válida")
+    if when <= datetime.now(when.tzinfo):
+        raise HTTPException(400, "Elige una fecha en el futuro")
+    sched = meta.get("schedule") or {"items": [], "tips": []}
+    items = sched.get("items") or []
+    idx = body.n - 1 if meta.get("kind") == "shorts" else body.n
+    if not 0 <= idx < len(items):
+        raise HTTPException(400, "Esa pieza no tiene fecha en el calendario")
+    isos = [it["iso"] for it in items]
+    isos[idx] = when.isoformat()
+    meta["schedule"] = schedule.set_manual(ch, sched, isos, exclude=folder)
+    f.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    vid = pipeline._youtube_id(folder, body.n)
+    yt_note = _yt_reschedule(ch, vid or "", when.isoformat())
+    note = meta["schedule"].get("note", "")
+    return {"youtube": yt_note, "note": note if note.startswith("Ojo") else ""}
+
+
+@app.post("/api/channels/{cid}/calendar/reorder")
+def calendar_reorder(cid: str, body: ReorderIn):
+    """Reordena lo pendiente desde una fecha según el ritmo del canal. Sin «aplicar», solo devuelve la vista previa."""
+    ch = _ch(cid)
+    if body.incluir_subidos and body.aplicar and not ch.token_file.exists():
+        raise HTTPException(400, "Para mover lo ya subido, conecta antes el canal con YouTube")
+    try:
+        return pipeline.reorder(ch, body.desde, body.incluir_subidos, body.aplicar)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.get("/api/channels/{cid}/stats")
@@ -784,12 +940,14 @@ def upload(cid: str, pid: str, body: UploadIn):
 
     def work():
         job.state["uploading"] = True
+        job.state["upload_error"] = ""
         job.log("▶ Subiendo a YouTube")
         try:
             youtube.upload_project(ch, folder, body.privacy, body.publish_at or None, body.shorts, body.synthetic, log=job.log)
             job.log("✅ Subida terminada")
         except Exception as e:
-            job.log(f"❌ Error al subir: {e}")
+            job.log(f"❌ {youtube.quota_message(e) or f'Error al subir: {e}'}")
+            job.state["upload_error"] = youtube.quota_message(e) or str(e)[:300]
         finally:
             job.state["uploading"] = False
             job.save()

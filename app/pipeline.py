@@ -54,6 +54,11 @@ class Job:
         self.log(f"▶ {name}")
 
 
+def pixel_version() -> int:
+    from . import pixel
+    return pixel.ENGINE_VERSION
+
+
 def project_folder(ch: Channel, pid: str) -> Path:
     folder = (ch.projects_dir / pid).resolve()
     if folder.parent != ch.projects_dir.resolve() or not (folder / "guion.txt").exists():
@@ -339,7 +344,7 @@ def _produce(ch: Channel, folder: Path, job: Job) -> None:
     # 3. Montaje del vídeo largo, sección a sección
     job.set_step("Montaje", 40)
     # si cambiaste el estilo, la portada o los rótulos, los capítulos ya montados se rehacen al volver a producir
-    sig = hashlib.md5(json.dumps([ch.estilo, ch.montaje], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    sig = hashlib.md5(json.dumps([ch.estilo, ch.montaje, render.SECTION_VERSION], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     sig_file = work / "secciones" / "ajustes.sig"
     if not sig_file.exists() or sig_file.read_text() != sig:
         for old in (work / "secciones").glob("*.mp4"):
@@ -353,10 +358,17 @@ def _produce(ch: Channel, folder: Path, job: Job) -> None:
         sec_file = work / "secciones" / f"{i:02d}.mp4"
         if not sec_file.exists():
             clips = []
+            # mientras el rótulo del capítulo o la portada están en pantalla, las escenas no ponen sus textos
+            has_card = (ch.montaje.get("rotulos_capitulo", True) and len(script.sections) > 1) or (i == 0 and ch.montaje.get("portada"))
+            card_end = render.card_visible_until(rc, i == 0 and ch.montaje.get("portada")) if has_card else 0.0
+            start = 0.0
             for j, (shot, ln) in enumerate(zip(shots, render.clip_lengths(lens, rc.T))):
-                clip = work / "clips" / f"{i:02d}_{j:03d}.mp4"
+                quiet = max(0.0, card_end - (start - (rc.T / 2 if j else 0))) if card_end else 0.0
+                start += lens[j]
+                tag = f"_p{pixel_version()}" if ch.estilo.get("pixel") else ""  # nueva versión del dibujo pixel = planos nuevos
+                clip = work / "clips" / (f"{i:02d}_{j:03d}{tag}.mp4" if not quiet else f"{i:02d}_{j:03d}{tag}_q{quiet:.1f}.mp4")
                 if not clip.exists():
-                    render.shot_clip(rc, shot, ln, clip, seed=i * 1000 + j)
+                    render.shot_clip(rc, shot, ln, clip, seed=i * 1000 + j, quiet=quiet)
                 clips.append(clip)
                 done += 1
                 if done % 5 == 0:
@@ -568,8 +580,8 @@ def build_description(script: Script, starts: list[float], finder: ShotFinder, m
 
 
 # --- consultas para la interfaz ---------------------------------------------------------------
-def publication(folder: Path) -> dict | None:
-    """Estado que marcas tú en el panel: programado o publicado."""
+def _marked(folder: Path) -> dict | None:
+    """Lo que consta: marcado por ti en el panel, o subido a YouTube (queda programado)."""
     f = folder / "subida" / "publicacion.json"
     if f.exists():
         try:
@@ -579,6 +591,44 @@ def publication(folder: Path) -> dict | None:
     if (folder / "subida" / "youtube.json").exists():
         return {"state": "scheduled"}
     return None
+
+
+def _passed(iso: str | None) -> bool:
+    try:
+        return datetime.fromisoformat(iso).astimezone() <= datetime.now().astimezone()
+    except (TypeError, ValueError):
+        return False
+
+
+def _youtube_id(folder: Path, n: int) -> str | None:
+    """Id en YouTube de una pieza (0 = vídeo largo, k = Short k), si se subió."""
+    yt = _read_json(folder / "subida" / "youtube.json") or {}
+    if n == 0:
+        return yt.get("video")
+    shorts = yt.get("shorts") or []
+    return shorts[n - 1] if n - 1 < len(shorts) else None
+
+
+def publication(folder: Path) -> dict | None:
+    """Estado de publicación. Lo programado pasa solo a «publicado» cuando llega su hora: el vídeo largo, o en los
+    proyectos de «Solo Shorts» todos los Shorts. «pending» = Shorts que aún no han salido. No se guarda nada, así que
+    si cambias la fecha (aquí o en YouTube) vuelve a «programado»."""
+    state = _marked(folder)
+    if not state or state.get("state") != "scheduled":
+        return state
+    meta = _read_json(folder / "subida" / "metadatos.json") or {}
+    only = meta.get("kind") == "shorts"
+    skip = schedule.excluded_shorts(folder)
+    by_hand = (folder / "subida" / "publicacion.json").exists()
+    pieces = []  # (ya ha salido) de cada pieza que va a publicarse
+    for idx, it in enumerate((meta.get("schedule") or {}).get("items") or []):
+        n = idx + 1 if only else idx
+        if n not in skip:
+            pieces.append((n, _passed(it.get("iso")) and (by_hand or bool(_youtube_id(folder, n)))))
+    main = [out for n, out in pieces if only or n == 0]
+    if main and all(main):
+        return {**state, "state": "published", "auto": True, "pending": sum(1 for _, out in pieces if not out)}
+    return state
 
 
 def _read_json(f: Path):
@@ -604,12 +654,13 @@ def list_projects(ch: Channel) -> list[dict]:
             except Exception:
                 title = folder.name
         opts = _read_json(folder / "ajustes.json") or {}
+        pub = publication(folder) or {}
         items.append({"id": folder.name, "title": title, **{k: job.state.get(k) for k in
                       ("step", "progress", "done", "error", "running", "paused")},
                       "running": bool(job.state.get("running")) and is_running(ch, folder),
                       "kind": "shorts" if meta.get("kind") == "shorts" or opts.get("mode") == "shorts" else "video",
                       "uploaded": (folder / "subida" / "youtube.json").exists(),
-                      "publication": (publication(folder) or {}).get("state"),
+                      "publication": pub.get("state"), "pending": pub.get("pending", 0),
                       "archived": (folder / "archivado.json").exists(),
                       "publish_at": ((meta.get("schedule") or {}).get("items") or [{}])[0].get("iso")})
     return items
@@ -694,29 +745,227 @@ def upcoming(ch: Channel, limit: int = 60) -> list[dict]:
     for o in schedule.booked(ch):
         if o.get("external"):  # solo existe en YouTube
             e = o["external"]
+            if _passed(o["when"].isoformat()):
+                continue  # ya publicado
             items.append({"iso": o["when"].isoformat(), "what": o["what"], "kind": "short" if e.get("short") else "video",
                           "title": e["title"].replace("#shorts", "").strip(), "project": "", "pid": "", "n": -1,
                           "youtube_id": e["id"], "uploaded": True, "marked": True, "v": 0, "thumb_url": e.get("thumb", "")})
             continue
         folder = ch.projects_dir / o["pid"]
-        if (publication(folder) or {}).get("state") == "published":
-            continue  # ya marcado como publicado: no es «próximo»
-        yt = _read_json(folder / "subida" / "youtube.json") or {}
-        shorts_ids = yt.get("shorts") or []
-        vid = yt.get("video") if o["n"] == 0 else (shorts_ids[o["n"] - 1] if o["n"] - 1 < len(shorts_ids) else None)
+        state = _marked(folder) or {}
+        if state.get("state") == "published":
+            continue  # marcado a mano como publicado: no es «próximo»
+        vid = _youtube_id(folder, o["n"])
+        by_hand = (folder / "subida" / "publicacion.json").exists()
+        if _passed(o["when"].isoformat()) and (vid or (by_hand and state.get("state") == "scheduled")):
+            continue  # su hora ya pasó: está publicado
         thumb = folder / "subida" / ("miniatura.jpg" if o["n"] == 0 else "")
         items.append({"iso": o["when"].isoformat(), "what": o["what"], "kind": "video" if o["n"] == 0 else "short",
                       "title": o["piece_title"], "project": o["title"], "pid": o["pid"], "n": o["n"],
-                      "youtube_id": vid, "uploaded": bool(vid), "marked": (publication(folder) or {}).get("state") == "scheduled", "v": int(thumb.stat().st_mtime) if o["n"] == 0 and thumb.exists() else 0})
+                      "youtube_id": vid, "uploaded": bool(vid), "marked": state.get("state") == "scheduled", "v": int(thumb.stat().st_mtime) if o["n"] == 0 and thumb.exists() else 0})
     return items[:limit]
+
+
+def calendar(ch: Channel, year: int, month: int) -> dict:
+    """Todo lo del mes en un vistazo: cada vídeo y Short en su día con su estado, y los huecos libres del ciclo."""
+    from datetime import date as _date, time as _time
+    tz = schedule._tz(ch)
+    first = _date(year, month, 1)
+    nxt = _date(year + (month == 12), month % 12 + 1, 1)
+    start = datetime.combine(first, _time(0), tzinfo=tz)
+    now = datetime.now(tz)
+    days: dict = {}
+    counts = {"video": 0, "short": 0, "pending": 0, "published": 0}
+    for o in schedule.booked(ch, now=start + timedelta(hours=1)):
+        d = o["when"].date()
+        if not first <= d < nxt:
+            continue
+        if o.get("external"):
+            e = o["external"]
+            kind = "short" if e.get("short") else "video"
+            st = "published" if o["when"] <= now else "uploaded"
+            item = {"time": o["when"].strftime("%H:%M"), "kind": kind, "title": e["title"].replace("#shorts", "").strip(),
+                    "pid": "", "youtube_id": e.get("id", ""), "state": st, "external": True, "n": -1}
+        else:
+            folder = ch.projects_dir / o["pid"]
+            mark = _marked(folder) or {}
+            vid = _youtube_id(folder, o["n"])
+            by_hand = (folder / "subida" / "publicacion.json").exists()
+            kind = "video" if o["n"] == 0 else "short"
+            if mark.get("state") == "published" or (o["when"] <= now and (vid or (by_hand and mark.get("state") == "scheduled"))):
+                st = "published"
+            elif vid:
+                st = "uploaded"
+            elif mark.get("state") == "scheduled":
+                st = "marked"
+            else:
+                st = "late" if o["when"] < now else "pending"
+            item = {"time": o["when"].strftime("%H:%M"), "kind": kind, "title": o["piece_title"], "project": o["title"],
+                    "pid": o["pid"], "n": o["n"], "youtube_id": vid or "", "state": st}
+        counts[item["kind"]] += 1
+        if item["state"] == "published":
+            counts["published"] += 1
+        elif item["state"] in ("pending", "late"):
+            counts["pending"] += 1
+        days.setdefault(d.isoformat(), []).append(item)
+    if ch.pub.get("modo") == "ciclo":  # huecos libres del ciclo (solo en el futuro)
+        taken = schedule._taken(ch, schedule.booked(ch, now=start))
+        d = max(first, now.date())
+        while d < nxt:
+            for kind in ("video", "short"):
+                for hhmm in schedule._free_hours(ch, d, kind, taken):
+                    when = datetime.combine(d, _time(*(int(x) for x in hhmm.split(":"))), tzinfo=tz)
+                    if when > now + timedelta(hours=3):
+                        days.setdefault(d.isoformat(), []).append({"time": hhmm, "kind": kind, "title": "", "state": "free"})
+            d += timedelta(days=1)
+    for v in days.values():
+        v.sort(key=lambda x: (x["time"], x["kind"]))
+    return {"year": year, "month": month, "today": now.date().isoformat(), "days": days, "counts": counts,
+            "cycle": ch.pub.get("modo") == "ciclo"}
+
+
+def reorder(ch: Channel, start_day: str, include_uploaded: bool = False, apply: bool = False) -> dict:
+    """Recoloca todo lo pendiente desde `start_day` según el ritmo de los ajustes del canal (ciclo, diario o semanal).
+    Mantiene el orden actual (cada Short sigue después de su vídeo). Lo publicado, lo de antes de esa fecha y, salvo
+    que se pida, lo ya subido a YouTube se quedan donde están y ocupan su hueco."""
+    from datetime import date as _date, time as _time
+    tz = schedule._tz(ch)
+    now = datetime.now(tz)
+    try:
+        d0 = _date.fromisoformat(start_day)
+    except ValueError:
+        raise ValueError("Fecha no válida")
+    start = max(datetime.combine(d0, _time(0), tzinfo=tz), now + timedelta(hours=3))
+    movable, fixed = [], []
+    for o in schedule.booked(ch, now=now):
+        kind = schedule._kind(o)
+        if o.get("external") or o["when"] < start:
+            fixed.append(o)
+            continue
+        folder = ch.projects_dir / o["pid"]
+        mark = _marked(folder) or {}
+        vid = _youtube_id(folder, o["n"])
+        if mark.get("state") == "published" or (vid and not include_uploaded):
+            fixed.append(o)
+            continue
+        movable.append({**o, "kind": kind, "vid": vid or ""})
+    movable.sort(key=lambda o: o["when"])
+    mode = ch.pub.get("modo") or "diario"
+    taken = schedule._taken(ch, fixed)
+    busy_days = {o["when"].date() for o in fixed}
+    last = {"video": start, "short": start}
+    video_at: dict = {}
+    moves = []
+
+    def hm(kind):
+        return (ch.pub.get("hora") or "21:00") if kind == "video" else (ch.pub.get("hora_shorts") or "17:00")
+
+    def next_slot(kind: str, after: datetime) -> datetime:
+        if mode == "ciclo":
+            got = schedule._free_slots(ch, kind, after, fixed, taken, 1, margin_h=0)
+            if got:
+                return got[0]
+        d = after.date()
+        for _ in range(800):
+            ok = d not in busy_days and (mode != "semanal" or kind != "video" or d.weekday() == int(ch.pub.get("dia", 3)))
+            cand = datetime.combine(d, _time(*(int(x) for x in hm(kind).split(":"))), tzinfo=tz)
+            if ok and cand >= after:
+                busy_days.add(d)
+                return cand
+            d += timedelta(days=1)
+        return after
+    last_of: dict = {}  # última pieza ya colocada de cada proyecto (sus Shorts siguen en orden tras su vídeo)
+    for o in movable:
+        kind = o["kind"]
+        if mode == "ciclo":  # los Shorts rellenan el primer hueco libre: no se dejan días de Shorts vacíos
+            after = last["video"] if kind == "video" else start
+        else:
+            after = max(last["video"], last["short"])
+        if o["pid"] in last_of:
+            after = max(after, last_of[o["pid"]] + timedelta(minutes=1))
+        if kind == "short" and o["pid"] in video_at:
+            after = max(after, video_at[o["pid"]] + timedelta(minutes=1))
+        new = next_slot(kind, after)
+        last[kind] = new + timedelta(minutes=1)
+        if mode != "ciclo":
+            last["video"] = last["short"] = new + timedelta(minutes=1)
+        if kind == "video":
+            video_at[o["pid"]] = new
+        last_of[o["pid"]] = new
+        moves.append({"pid": o["pid"], "n": o["n"], "kind": kind, "title": o["piece_title"], "project": o["title"],
+                      "old": o["when"].isoformat(), "new": new.isoformat(), "uploaded": bool(o["vid"]), "vid": o["vid"],
+                      "changed": new != o["when"]})
+    report = {"moves": moves, "changed": sum(1 for m in moves if m["changed"]), "kept": len(fixed),
+              "until": moves[-1]["new"] if moves else "", "applied": False, "youtube_errors": []}
+    if not apply:
+        return report
+    by_pid: dict = {}
+    for m in moves:
+        if m["changed"]:
+            by_pid.setdefault(m["pid"], []).append(m)
+    for pid, ms in by_pid.items():
+        folder = ch.projects_dir / pid
+        mf = folder / "subida" / "metadatos.json"
+        meta = _read_json(mf)
+        if not meta:
+            continue
+        items = (meta.get("schedule") or {}).get("items") or []
+        only = meta.get("kind") == "shorts"
+        for m in ms:
+            idx = m["n"] - 1 if only else m["n"]
+            if 0 <= idx < len(items):
+                items[idx] = schedule.row(ch, items[idx]["what"], datetime.fromisoformat(m["new"]))
+        meta["schedule"]["items"] = items
+        meta["schedule"]["manual"] = True
+        meta["schedule"]["note"] = "Reordenado con el ritmo del canal."
+        if items:
+            meta["schedule"]["upload_by"] = (datetime.fromisoformat(items[0]["iso"]) - timedelta(hours=2)).strftime("%d/%m %H:%M")
+        mf.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        for m in ms:
+            if m["vid"]:
+                try:
+                    from . import youtube
+                    youtube.reschedule(ch, m["vid"], m["new"])
+                except Exception as e:
+                    report["youtube_errors"].append(f"{m['title']}: {str(e)[:120]}")
+    report["applied"] = True
+    return report
+
+
+def piece_counts(ch: Channel) -> dict:
+    """Vídeos y Shorts (no proyectos) publicados, programados y sin subir: la misma unidad que cuenta YouTube."""
+    out = {"published": 0, "scheduled": 0, "ready": 0}
+    if not ch.projects_dir.exists():
+        return out
+    for folder in ch.projects_dir.iterdir():
+        meta = _read_json(folder / "subida" / "metadatos.json")
+        if not meta:
+            continue
+        archived = (folder / "archivado.json").exists()
+        only = meta.get("kind") == "shorts"
+        skip = schedule.excluded_shorts(folder)
+        mark = (_marked(folder) or {}).get("state")
+        by_hand = (folder / "subida" / "publicacion.json").exists()
+        for idx, it in enumerate((meta.get("schedule") or {}).get("items") or []):
+            n = idx + 1 if only else idx
+            if n in skip:
+                continue
+            vid = _youtube_id(folder, n)
+            passed = _passed(it.get("iso"))
+            if mark == "published" or (passed and (vid or (by_hand and mark == "scheduled"))):
+                out["published"] += 1
+            elif archived:
+                continue
+            elif vid or mark == "scheduled":
+                out["scheduled"] += 1
+            else:
+                out["ready"] += 1
+    return out
 
 
 def channel_counts(ch: Channel) -> dict:
     """Resumen local del canal para el panel de estadísticas."""
     items = list_projects(ch)
-    active = [p for p in items if not p["archived"]]
-    return {"total": len(items), "producing": sum(1 for p in items if p["running"]),
-            "ready": sum(1 for p in active if p["done"] and not p["publication"] and not p["uploaded"]),
-            "scheduled": sum(1 for p in active if p["publication"] == "scheduled"),
-            "published": sum(1 for p in items if p["publication"] == "published"),
-            "upcoming": upcoming(ch)}
+    return {"total": len(items), "producing": sum(1 for p in items if p["running"]), **piece_counts(ch),
+            "upcoming": upcoming(ch),
+            "plan": schedule.cycle_preview(ch) if ch.pub.get("modo") == "ciclo" else None}

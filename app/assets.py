@@ -53,7 +53,7 @@ class Credit:
 @dataclass
 class Shot:
     path: Path
-    kind: str  # "image" | "video" | "monigote" (escena dibujada por la app)
+    kind: str  # "image" | "video" | "monigote" | "pixel" (escenas dibujadas por la app)
     query: str = ""
     credit: Credit | None = None
 
@@ -378,9 +378,10 @@ class ShotFinder:
         dest.mkdir(parents=True, exist_ok=True)
         rnd = random.Random(seed)
         queries = queries or [self.fallback_query]
-        if "monigote" in self.video_sources:  # estilo monigotes: cada plano es una escena dibujada, sin descargas
-            return [Shot(dest / f"{k:03d}_escena.txt", "monigote", queries[min(len(queries) - 1, k * len(queries) // count)])
-                    for k in range(count)]
+        for drawn in ("monigote", "pixel"):  # monigotes o pixel-art: cada plano es una escena dibujada, sin descargas
+            if drawn in self.video_sources:
+                return [Shot(dest / f"{k:03d}_escena.txt", drawn, queries[min(len(queries) - 1, k * len(queries) // count)])
+                        for k in range(count)]
         shots: list[Shot] = []
         for k in range(count):
             check_pause()

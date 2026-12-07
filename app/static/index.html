@@ -304,6 +304,7 @@ video { width: 100%; display: block; background: #000; }
 
 /* ---------- actividad: producciones en curso ---------- */
 .activity { position: fixed; top: 14px; right: 18px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+body:has(#activity:not([hidden])) .view { padding-top: 64px; } /* que el indicador no tape los botones de arriba */
 .act-pill { display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px 0 10px; border: 0; border-radius: 10px; background: var(--ink); color: var(--on-ink); font-weight: 600; font-size: 13px; cursor: pointer; box-shadow: 0 10px 30px -12px rgba(0,0,0,.55); transition: scale .25s var(--spring); }
 .act-pill:active { scale: .96; }
 .ring { --p: 0; width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(var(--acc) calc(var(--p) * 1%), color-mix(in srgb, var(--on-ink) 22%, transparent) 0); display: grid; place-items: center; flex: none; }
@@ -327,14 +328,6 @@ video { width: 100%; display: block; background: #000; }
 
 [hidden] { display: none !important; }
 .goal { padding: 24px; }
-.card .goal-in, .goal .goal-in { width: 104px !important; height: 30px !important; padding: 0 8px !important; display: inline-block !important; font-size: 14px; text-align: right; vertical-align: 2px; }
-.goal-num { font-size: 44px; font-weight: 650; letter-spacing: -1.6px; font-variant-numeric: tabular-nums; margin-top: 4px; }
-.goal-num span { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
-.goal-in { width: 96px; height: 28px !important; padding: 0 8px !important; display: inline-block; font-size: 14px; text-align: right; }
-.goal-pct { font-size: 28px; font-weight: 650; letter-spacing: -.8px; color: var(--muted); }
-.goal-bar { position: relative; height: 12px; border-radius: 99px; background: var(--panel2); margin-top: 14px; }
-.goal-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--acc); transition: width .8s var(--ease); min-width: 8px; }
-.goal-bar b { position: absolute; top: -3px; width: 2px; height: 18px; border-radius: 2px; background: var(--text); opacity: .5; transform: translateX(-1px); }
 .home-table { display: grid; font-variant-numeric: tabular-nums; }
 .ht-h, .ht-r { display: grid; grid-template-columns: minmax(150px, 2fr) repeat(4, minmax(60px, 1fr)); gap: 10px; align-items: center; padding: 10px 8px; font-size: 13px; text-align: right; }
 .ht-h { color: var(--dim); font-size: 12px; border-bottom: 1px solid var(--line2); } .ht-h span:first-child, .ht-n { text-align: left; }
@@ -342,35 +335,66 @@ video { width: 100%; display: block; background: #000; }
 .ht-n { display: flex; align-items: center; gap: 10px; min-width: 0; } .ht-n > span { min-width: 0; flex: 1; display: grid; gap: 4px; } .ht-n b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ht-bar { display: block; height: 4px; border-radius: 4px; background: var(--line2); overflow: hidden; } .ht-bar u { display: block; height: 100%; background: var(--c); text-decoration: none; }
 .bars { display: flex; align-items: flex-end; gap: 3px; height: 160px; }
-.bars i { flex: 1; min-width: 3px; border-radius: 3px 3px 0 0; background: var(--acc); opacity: .85; transition: opacity .2s; } .bars i:hover { opacity: 1; }
+.bars i { flex: 1; min-width: 3px; max-width: 40px; border-radius: 3px 3px 0 0; background: var(--acc); opacity: .85; transition: opacity .2s; } .bars i:hover { opacity: 1; }
 
 /* ---------- resumen general ---------- */
-.home-top { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 14px; }
-.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.kpi { background: var(--panel); border-radius: var(--r); padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; min-height: 106px; }
-.kpi span { color: var(--muted); font-size: 12.5px; }
-.kpi b { font-size: 32px; font-weight: 650; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
-.kpi b small, .goal-facts small, .goal-pct small { font-size: 14px; font-weight: 500; color: var(--dim); letter-spacing: 0; }
-.goal-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
-.goal-bar u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--bg); opacity: .8; }
-.goal-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line2); }
-.goal-facts b { display: block; font-size: 20px; font-weight: 650; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
-.goal-facts span { font-size: 12px; color: var(--muted); }
+.goal-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px 40px; align-items: center; padding: 30px 34px; border-radius: 24px; color: #f4f4f8; isolation: isolate;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--acc) 42%, #14121d) 0%, #14121d 52%, #0d0c13 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 30px 60px -36px color-mix(in srgb, var(--acc) 70%, transparent); }
+.goal-hero::after { content: ''; position: absolute; z-index: -1; width: 520px; height: 520px; right: -160px; top: -260px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--acc) 38%, transparent), transparent); }
+.goal-ring { position: relative; width: 208px; height: 208px; }
+.goal-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.goal-ring circle { fill: none; stroke-width: 14; }
+.goal-ring .track { stroke: rgba(255,255,255,.1); }
+.goal-ring .value { stroke: color-mix(in srgb, var(--acc) 62%, #fff); stroke-linecap: round; animation: ringIn 1.2s var(--ease) both; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--acc) 75%, transparent)); }
+@keyframes ringIn { from { stroke-dasharray: 0 999; } }
+.goal-mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.goal-mid b { font-size: 40px; font-weight: 680; letter-spacing: -1.6px; font-variant-numeric: tabular-nums; } .goal-mid b small { font-size: 18px; opacity: .6; margin-left: 1px; }
+.goal-mid span { font-size: 12px; color: rgba(244,244,248,.62); }
+.goal-hero-label { font-size: 12.5px; color: rgba(244,244,248,.66); font-weight: 550; }
+.goal-hero-num { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 4px; }
+.goal-hero-num b { font-size: clamp(46px, 5.4vw, 76px); line-height: 1; font-weight: 700; letter-spacing: -3px; font-variant-numeric: tabular-nums; }
+.goal-hero-num span { font-size: 17px; color: rgba(244,244,248,.68); }
+.goal-hero-edit { font: inherit; font-size: 12.5px; color: inherit; background: rgba(255,255,255,.1); border: 0; border-radius: 99px; padding: 5px 12px; cursor: pointer; transition: background .2s; } .goal-hero-edit:hover { background: rgba(255,255,255,.2); }
+.goal-hero p { margin: 12px 0 0; max-width: 62ch; font-size: 14px; color: rgba(244,244,248,.78); }
+.goal-hero-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+.goal-hero-facts > div { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.065); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.goal-hero-facts b { display: block; font-size: 21px; font-weight: 650; letter-spacing: -.5px; font-variant-numeric: tabular-nums; } .goal-hero-facts b small { font-size: 12px; font-weight: 500; opacity: .6; }
+.goal-hero-facts span { font-size: 11.5px; color: rgba(244,244,248,.62); }
+.goal-hero-note { grid-column: 1 / -1; font-size: 12px; color: rgba(244,244,248,.5); }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.kpi { background: var(--panel); border-radius: var(--r); padding: 16px 18px; display: flex; align-items: center; gap: 14px; }
+.kpi i { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 13px; color: var(--acc); background: color-mix(in srgb, var(--acc) 15%, transparent); }
+.kpi i svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.kpi span { display: block; color: var(--muted); font-size: 12.5px; }
+.kpi b { font-size: 28px; line-height: 1.15; font-weight: 650; letter-spacing: -.9px; font-variant-numeric: tabular-nums; }
+.kpi b small { font-size: 14px; font-weight: 500; color: var(--dim); letter-spacing: 0; }
+.home-mid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 14px; margin-top: 14px; }
+.home-mid .card { margin: 0; }
+.who { display: grid; gap: 14px; margin-top: 16px; }
+.who a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 11px; align-items: center; color: inherit; text-decoration: none; }
+.who .avatar { width: 32px; height: 32px; font-size: 11px; }
+.who-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; } .who-top b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .who-top span { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+.who-bar { display: block; height: 8px; margin-top: 6px; border-radius: 99px; background: var(--panel2); overflow: hidden; } .who-bar u { display: block; height: 100%; min-width: 4px; border-radius: 99px; background: var(--c); text-decoration: none; }
+.chart-empty { height: 220px; margin-top: 12px; display: grid; place-content: center; justify-items: center; gap: 6px; text-align: center; border-radius: 12px; border: 1px dashed var(--line2); }
+.chart-empty span { color: var(--muted); font-size: 12.5px; max-width: 380px; padding: 0 16px; }
 .chart { display: grid; grid-template-columns: 40px 1fr; gap: 8px; margin-top: 12px; height: 220px; position: relative; }
 .chart-y { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--dim); text-align: right; padding-bottom: 20px; font-variant-numeric: tabular-nums; }
 .chart-area { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .chart .bars { flex: 1; height: auto; border-bottom: 1px solid var(--line2); background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% 50%; }
+.chart .bars .bc { flex: 1; max-width: 40px; height: 100%; display: flex; align-items: flex-end; position: relative; cursor: default; }
+.chart .bars .bc i { flex: none; width: 100%; max-width: none; }
+.chart .bars .bc:hover i { opacity: 1; filter: brightness(1.15); }
+.chart .bars .bc i { position: relative; }
+.chart .bars .bc i::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 4px; white-space: nowrap; padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 600; font-style: normal; background: var(--text); color: var(--bg, #111); box-shadow: 0 6px 20px rgba(0,0,0,.35); opacity: 0; pointer-events: none; z-index: 20; font-variant-numeric: tabular-nums; }
+.chart .bars .bc:hover i::after { opacity: 1; }
+.chart .bars .bc:first-child i::after { left: 0; transform: none; }
+.chart .bars .bc:last-child i::after { left: auto; right: 0; transform: none; }
 .chart-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); height: 20px; padding-top: 4px; }
 .need-line { position: absolute; left: 0; right: 0; margin-bottom: 20px; border-top: 1px dashed var(--warn); pointer-events: none; }
 .need-line span { position: absolute; right: 0; top: -18px; font-size: 11px; color: var(--warn); background: var(--panel); padding: 0 4px; }
-.chart.ghost { display: block; }
-.chart.ghost .bars { opacity: .25; height: 100%; }
-.chart.ghost .bars i { background: var(--muted); }
-.ghost-msg { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 4px; }
-.ghost-msg span { color: var(--muted); font-size: 12.5px; max-width: 360px; }
-.chan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.chan-card { background: var(--panel); border-radius: var(--r); padding: 18px; color: inherit; text-decoration: none; border-top: 3px solid var(--c); transition: background .2s, transform .3s var(--spring); }
-.chan-card:hover { background: color-mix(in srgb, var(--text) 4%, var(--panel)); transform: translateY(-2px); }
+.chan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 14px; }
+.chan-card { background: linear-gradient(160deg, color-mix(in srgb, var(--c) 17%, var(--panel)) 0%, var(--panel) 46%); border-radius: 18px; padding: 18px; color: inherit; text-decoration: none; box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .25s, transform .3s var(--spring); }
+.chan-card:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent), 0 18px 34px -24px var(--c); transform: translateY(-3px); }
 .cc-name { font-weight: 650; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cc-share { font-size: 13px; font-weight: 650; color: var(--muted); background: var(--panel2); border-radius: 6px; padding: 3px 8px; }
 .cc-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
@@ -385,7 +409,8 @@ video { width: 100%; display: block; background: #000; }
 .top-views { position: absolute; right: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,.72); color: #fff; font-size: 11.5px; font-weight: 650; }
 .top-t { font-weight: 600; font-size: 13px; line-height: 1.4; margin-top: 9px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
-@media (max-width: 1100px) { .home-top { grid-template-columns: 1fr; } .goal-facts { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1200px) { .home-mid { grid-template-columns: 1fr; } .goal-hero-facts, .kpis { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 900px) { .goal-hero { grid-template-columns: 1fr; justify-items: start; padding: 24px; } }
 
 .wiz { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; margin-top: 22px; align-items: start; }
 .wiz-nav { display: grid; gap: 4px; position: sticky; top: 0; }
@@ -433,6 +458,37 @@ video { width: 100%; display: block; background: #000; }
   .cols-2, .cols-3, .cols-4, .howto, .steps { grid-template-columns: 1fr; }
   .view { padding: 22px 16px 60px; } h1 { font-size: 28px; }
 }
+/* ---------- calendario del canal ---------- */
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-h { font-size: 12px; color: var(--muted); font-weight: 600; padding: 0 4px 2px; }
+.cal-day { background: var(--panel); border-radius: 12px; padding: 7px; min-height: 104px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cal-day.out { background: transparent; }
+.cal-day.past { opacity: .72; }
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--acc); }
+.cal-n { display: flex; justify-content: space-between; font-size: 12px; font-weight: 650; }
+.cal-chip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 11.5px; line-height: 1.3; padding: 4px 6px; border-radius: 7px; color: inherit; text-decoration: none; overflow: hidden; word-break: break-word; transition: transform .15s; }
+a.cal-chip:hover { transform: translateX(2px); }
+.cal-k { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; font-size: 10px; font-weight: 700; color: #fff; background: #5b6bd6; vertical-align: 1px; }
+.cal-k.short { background: #d6455b; }
+.cal-item { position: relative; min-width: 0; }
+.cal-item.movable { cursor: grab; }
+.cal-acts { position: absolute; top: 2px; right: 2px; display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+.cal-item:hover .cal-acts, .cal-item:focus-within .cal-acts { opacity: 1; }
+.cal-acts a, .cal-acts button { width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 6px; background: var(--panel); color: inherit; font-size: 11px; text-decoration: none; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); padding: 0; }
+@media (hover: none) { .cal-acts { opacity: 1; } }
+.cal-day.drop { box-shadow: inset 0 0 0 2px var(--acc); background: color-mix(in srgb, var(--acc) 10%, var(--panel)); }
+.cal-pop { position: absolute; z-index: 80; width: 300px; background: var(--panel); border-radius: 14px; padding: 14px; box-shadow: 0 18px 50px -12px rgba(0,0,0,.45), inset 0 0 0 1px var(--line2); }
+.gcal-chans { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 16px; }
+.gcal-ch { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px; border: 1px solid var(--line2); background: var(--panel); color: inherit; font: inherit; font-size: 13px; cursor: pointer; transition: opacity .15s; }
+.gcal-ch i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.gcal-ch.off { opacity: .4; }
+.gcal-ch.off i { background: transparent !important; box-shadow: inset 0 0 0 2px var(--line2); }
+.gcal-ch small { color: var(--muted); }
+.gcal-gaps { display: flex; flex-wrap: wrap; gap: 3px; margin-top: auto; padding-top: 2px; }
+.gcal-gap { width: 9px; height: 9px; border-radius: 50%; border: 1.5px dashed; }
+.gcal-tag { display: inline-block; padding: 0 4px; border-radius: 4px; font-size: 9.5px; font-weight: 800; line-height: 15px; color: #141414; vertical-align: 1px; margin-left: 2px; }
+.gcal-st { display: inline-block; width: 7px; height: 7px; border-radius: 50%; vertical-align: 1px; margin-left: 1px; }
+@media (max-width: 900px) { .cal-grid { grid-template-columns: 1fr; } .cal-h, .cal-day.out { display: none; } .cal-day { min-height: 0; } }
 </style>
 </head>
 <body>
@@ -442,7 +498,9 @@ video { width: 100%; display: block; background: #000; }
     <div style="padding:0 2px 6px"><button class="navbtn" id="navStart" onclick="go('#/inicio')" hidden>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Primeros pasos<span class="badge ok" id="navStartN" style="margin-left:auto"></span></button>
       <button class="navbtn" id="navHome" onclick="go('#/resumen')">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen general</button></div>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen general</button>
+      <button class="navbtn" id="navCal" onclick="go('#/calendario')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario general</button></div>
     <div class="rail-label">Canales</div>
     <div class="chans" id="chans"></div>
     <div class="rail-add"><button class="btn ghost block" style="justify-content:flex-start" onclick="go('#/nuevo')">
@@ -494,7 +552,7 @@ async function copyText(text, label = 'Copiado') {
 const copyBtn = (id, label) => `<button class="btn sm ghost" onclick="copyText(document.getElementById('${id}').innerText, '${label}')">
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copiar</button>`;
 const initials = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-const fmtN = n => n == null ? '–' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : n.toLocaleString('es');
+const fmtN = n => n == null ? '–' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : n.toLocaleString('es', { useGrouping: 'always' });
 const fmtShort = iso => new Date(iso).toLocaleString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const toLocalInput = iso => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
@@ -522,7 +580,7 @@ function drawRail() {
       ${(S.running || {})[c.id] ? '<span class="live" title="Produciendo"></span>' : ''}
     </div>`).join('') || '<div class="empty" style="margin:0 6px">Aún no hay canales</div>';
   const wz = wizardState(); $('#navStart').hidden = wz.done === wz.total && S.view !== 'start'; $('#navStart').classList.toggle('sel', S.view === 'start'); $('#navStartN').textContent = `${wz.done}/${wz.total}`;
-  $('#navSettings').classList.toggle('sel', S.view === 'settings'); $('#navHome').classList.toggle('sel', S.view === 'home');
+  $('#navSettings').classList.toggle('sel', S.view === 'settings'); $('#navHome').classList.toggle('sel', S.view === 'home'); $('#navCal').classList.toggle('sel', S.view === 'calendar');
   const nProd = (S.act?.list || []).length; $('#navProd').hidden = !nProd && S.view !== 'activity'; $('#navProd').classList.toggle('sel', S.view === 'activity'); $('#navProdN').textContent = nProd || '';
   const s = S.set || {};
   $('#setWarn').innerHTML = (!s.elevenlabs_key?.set || s.ffmpeg === false) ? '<span class="warnDot" title="Falta configurar algo"></span>' : '';
@@ -559,6 +617,7 @@ async function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   if (parts[0] === 'inicio') { S.view = 'start'; S.cid = null; setCh(null); drawRail(); return viewWizard(parts[1]); }
   if (parts[0] === 'resumen') { S.view = 'home'; S.cid = null; setCh(null); drawRail(); return viewHome(); }
+  if (parts[0] === 'calendario') { S.view = 'calendar'; S.cid = null; setCh(null); drawRail(); return viewCalendar(parts[1]); }
   if (parts[0] === 'produccion') { S.view = 'activity'; S.cid = null; setCh(null); drawRail(); return viewActivity(); }
   if (parts[0] === 'ajustes') { S.view = 'settings'; S.cid = null; setCh(null); drawRail(); return viewSettings(); }
   if (parts[0] === 'nuevo') { S.view = 'new'; S.cid = null; setCh(null); drawRail(); return viewNewChannel(); }
@@ -576,7 +635,7 @@ function syncYoutube(cid, force) {  // trae lo programado en YouTube (máx. una 
   if (!S.chans.find(c => c.id === cid)?.conectado) return;
   api(`/api/channels/${cid}/sync${force ? '?force=true' : ''}`, { method: 'POST' }).then(r => {
     if (r.cache || S.cid !== cid) return;
-    loadList().catch(() => {}); if (S.tab === 'stats') tabStats(); else if (S.tab === 'videos' && S.pid) viewProject(true);
+    loadList().catch(() => {}); if (S.tab === 'stats') tabStats(); else if (S.tab === 'cal') tabCal(); else if (S.tab === 'videos' && S.pid) viewProject(true);
     if (r.actualizados) toast(`Calendario sincronizado con YouTube (${r.actualizados} fechas actualizadas)`);
   }).catch(() => {});
 }
@@ -763,6 +822,10 @@ async function viewSettings() {
         </div>
       </div>
       <div>
+        <div class="card"><h2>Meta del mes</h2><div class="f"><label>Visualizaciones al mes entre todos tus canales</label>
+          <div class="row" style="flex-wrap:nowrap"><input type="text" id="goalIn" inputmode="numeric" value="${fmtInt(s.meta_vistas_mes)}" onkeydown="if (event.key === 'Enter') saveGoal(this.value)"><button class="btn" onclick="saveGoal($('#goalIn').value)">Guardar</button></div>
+          <div class="seg" style="justify-self:start">${[10000, 50000, 100000, 500000, 1000000].map(v => `<button class="${s.meta_vistas_mes === v ? 'on' : ''}" onclick="saveGoal('${v}')">${v >= 1e6 ? '1 M' : v / 1000 + ' k'}</button>`).join('')}</div>
+          <span class="hint">Es la cifra que sigue el Resumen general. Se reparte a partes iguales entre los canales conectados.</span></div></div>
         <div class="card"><h2>Apariencia</h2><div class="grid">
           <div class="f"><label>Tema</label><div class="seg">${[['oscuro', 'Oscuro'], ['claro', 'Claro']].map(([v, l]) => `<button class="${s.tema === v ? 'on' : ''}" onclick="saveSet({tema:'${v}'}).then(viewSettings)">${l}</button>`).join('')}</div></div>
           <div class="f"><label>Color de acento</label><div class="row"><div class="swatches">${PALETTE.map(c => `<button class="sw ${s.acento === c ? 'on' : ''}" style="--s:${c}" onclick="saveSet({acento:'${c}'}).then(viewSettings)"></button>`).join('')}</div><input type="color" value="${esc(s.acento)}" onchange="saveSet({acento:this.value}).then(viewSettings)" title="Otro color"></div></div>
@@ -794,6 +857,12 @@ async function loadElInfo() {
     : `<span class="badge err">No funciona</span> ${esc(r.error || '')}`;
 }
 async function saveSet(obj) { S.set = { ...S.set, ...(await api('/api/settings', { method: 'PUT', body: JSON.stringify(obj) })) }; applyTheme(); toast('Guardado'); }
+const fmtInt = n => Number(n || 0).toLocaleString('es', { useGrouping: 'always' });
+async function saveGoal(text) {
+  const n = parseInt(String(text).replace(/\D/g, ''), 10);
+  if (!n) return toast('Pon un número mayor que cero', 'err');
+  await saveSet({ meta_vistas_mes: n }); viewSettings();
+}
 async function saveKey(k) { const v = $('#k-' + k).value.trim(); if (!v) return toast('Pega la clave primero', 'err'); await saveSet({ [k]: v }); viewSettings(); }
 async function uploadSecret(input) {
   const f = input.files[0]; if (!f) return;
@@ -802,7 +871,7 @@ async function uploadSecret(input) {
 }
 
 /* ================= canal ================= */
-const TABS = [['videos', 'Vídeos'], ['stats', 'Estadísticas'], ['yt', 'En YouTube'], ['gpt', 'GPT'], ['estilo', 'Estilo'], ['ajustes', 'Ajustes del canal']];
+const TABS = [['videos', 'Vídeos'], ['cal', 'Calendario'], ['stats', 'Estadísticas'], ['yt', 'En YouTube'], ['gpt', 'GPT'], ['estilo', 'Estilo'], ['ajustes', 'Ajustes del canal']];
 function viewChannel() {
   const c = S.ch, yt = c.youtube_estado || {};
   $('#view').innerHTML = `<div class="chead">
@@ -812,7 +881,7 @@ function viewChannel() {
     </div>
     <div class="tabs">${TABS.map(([id, l]) => `<button class="tab ${S.tab === id ? 'on' : ''}" onclick="go('#/c/${S.cid}/${id}')">${l}</button>`).join('')}</div>
     <div id="tabview"></div>`;
-  ({ videos: tabVideos, stats: tabStats, yt: tabYt, gpt: tabGpt, estilo: tabStyle, ajustes: tabConfig }[S.tab] || tabVideos)();
+  ({ videos: tabVideos, cal: tabCal, stats: tabStats, yt: tabYt, gpt: tabGpt, estilo: tabStyle, ajustes: tabConfig }[S.tab] || tabVideos)();
 }
 
 /* ---------- vídeos ---------- */
@@ -834,7 +903,7 @@ function statusOf(p) {
   if (p.error) return ['err', 'Error'];
   if (p.running) return ['gold', `${p.step || 'Produciendo'} · ${p.progress || 0}%`];
   if (p.paused && !p.done) return ['blue', `En pausa${p.step ? ' · ' + p.step : ''}`];
-  if (p.publication === 'published') return ['ok', 'Publicado'];
+  if (p.publication === 'published') return ['ok', 'Publicado' + (p.pending ? ` · ${p.pending} Short${p.pending > 1 ? 's' : ''} por salir` : '')];
   if (p.publication === 'scheduled' || p.uploaded) return ['gold', 'Programado' + (p.publish_at ? ' · ' + fmtShort(p.publish_at) : '')];
   if (p.done) return ['blue', 'Listo para publicar'];
   return ['', 'Sin terminar'];
@@ -935,7 +1004,7 @@ async function viewProject(full) {
   try { p = await api(P(`/projects/${encodeURIComponent(S.pid)}`)); } catch (e) { return; }
   const live = p.running || p.uploading;
   if (S.running && !!S.running[S.cid] !== !!p.running) { S.running[S.cid] = !!p.running; drawRail(); }
-  const sig = `${(p.excluded || []).join(',')}|${p.running}|${p.uploading}|${p.done}|${p.error}|${!!p.exported}|${!!p.youtube}|${S.ptab}|${p.publication?.state}|${S.editCal}|${p.archived}|${p.paused}`;
+  const sig = `${(p.excluded || []).join(',')}|${p.running}|${p.uploading}|${p.done}|${p.error}|${!!p.exported}|${!!p.youtube}|${S.ptab}|${p.publication?.state}|${S.editCal}|${p.archived}|${p.paused}|${p.upload_error}`;
   if (!full && sig === S.lastSig) { updateProgress(p); return; }
   const wasLive = S.lastSig.split('|').slice(1, 3).includes('true');
   S.lastSig = sig; S.p = p;
@@ -945,7 +1014,7 @@ async function viewProject(full) {
   const f = path => `/api/channels/${S.cid}/files/${pid}/subida/${path}`;
   const title = m?.title || S.projects.find(x => x.id === S.pid)?.title || S.pid;
   const pub = p.publication?.state || null;
-  const [k, t] = statusOf({ ...p, uploaded: !!p.youtube, publication: pub, publish_at: m?.schedule?.items?.[0]?.iso });
+  const [k, t] = statusOf({ ...p, uploaded: !!p.youtube, publication: pub, pending: p.publication?.pending, publish_at: m?.schedule?.items?.[0]?.iso });
   let html = `<div class="row" style="align-items:flex-start">
       <div style="flex:1; min-width:260px"><div class="row" style="gap:8px"><span class="badge ${k}" id="hbadge">${esc(t)}</span>${m ? `<span class="badge">${esc(m.duration)}</span>` : ''}</div>
         <h1 style="margin-top:10px;font-size:24px">${esc(title)}</h1>
@@ -977,7 +1046,15 @@ async function viewProject(full) {
   }
   const det = $('#detail'); det.classList.toggle('quiet', !full && !!det.innerHTML); det.innerHTML = html;
   const log = $('#log'); if (log) log.scrollTop = log.scrollHeight;
-  if (p.done && m) drawPTab(m, f, p);
+  if (p.done && m) { drawPTab(m, f, p); showFocusShort(); }
+}
+function showFocusShort() {  // venías del calendario: lleva a ese Short y márcalo
+  if (!S.focusShort || S.ptab !== 'shorts') return;
+  const card = document.querySelectorAll('#ptab .card.short')[S.focusShort - 1];
+  if (!card) return;
+  S.focusShort = 0;
+  card.style.boxShadow = '0 0 0 3px var(--ch)';
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 function updateProgress(p) {
   const bar = $('#pbar'); if (bar && !p.uploading) bar.style.width = (p.progress || 0) + '%';
@@ -1027,6 +1104,8 @@ function drawPTab(m, f, p) {
         <p class="muted small" style="margin-bottom:0;${pub ? 'display:none' : ''}">Súbelo todo como privado antes del <b style="color:var(--text)">${esc(sc.upload_by)}</b> y programa cada pieza a su hora.</p></div>
         <div class="card"><h2>Consejos</h2><ul class="muted small" style="margin:0;padding-left:18px">${sc.tips.map(t => `<li style="margin-bottom:6px">${esc(t)}</li>`).join('')}</ul></div>` : ''}
       <div class="card"><h2>Subir a YouTube</h2>
+        ${p.upload_error && !p.uploading ? `<div class="alert">${esc(p.upload_error)}</div>` : ''}
+        ${p.youtube && missingUploads(p) ? `<div class="alert">Faltan ${missingUploads(p)} por subir. Al pulsar «Subir» solo se suben esos.</div>` : ''}
         ${p.youtube ? (p.youtube.video ? `<p>✓ Subido: <a href="https://youtu.be/${p.youtube.video}" target="_blank">youtu.be/${p.youtube.video}</a></p>` : `<p>✓ Subidos: ${(p.youtube.shorts || []).map((id, i) => id ? `<a href="https://youtu.be/${id}" target="_blank">Short ${i + 1}</a>` : '').filter(Boolean).join(' · ')}</p>`) : ''}
         ${yt.authorized ? `<div class="grid">
             <select id="privacy" title="Qué hace YouTube con el vídeo al subirlo"><option value="plan">Programar según el calendario</option><option value="private">Privado</option><option value="unlisted">Oculto</option><option value="public">Público ya</option></select>
@@ -1046,6 +1125,11 @@ function drawPTab(m, f, p) {
         <div class="field" style="margin:0"><div class="lab"><span>Tags</span>${copyBtn('m-tags', 'Tags copiados')}</div><div class="val" id="m-tags">${esc((m.tags || []).join(', '))}</div></div></div>`}
     </div>`;
   }
+}
+function missingUploads(p) {
+  const m = p.meta, y = p.youtube || {}, skip = p.excluded || [];
+  const shorts = (m.shorts || []).filter((_, i) => !skip.includes(i + 1) && !(y.shorts || [])[i]).length;
+  return shorts + (m.kind !== 'shorts' && !y.video ? 1 : 0);
 }
 async function setShortUpload(n, upload) {
   try {
@@ -1112,27 +1196,254 @@ async function upload() {
 }
 
 /* ---------- estadísticas ---------- */
-async function tabStats(refresh) {
-  const el = $('#tabview');
-  el.innerHTML = '<div class="grid cols-3"><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div></div><div class="grid cols-2" style="margin-top:14px"><div class="skel" style="height:320px"></div><div class="skel" style="height:320px"></div></div>';
+async function tabStats(refresh, quiet) {
+  const el = $('#tabview'), cid = S.cid;
+  if (!quiet) el.innerHTML = '<div class="grid cols-3"><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div></div><div class="grid cols-2" style="margin-top:14px"><div class="skel" style="height:320px"></div><div class="skel" style="height:320px"></div></div>';
   const r = await api(P(`/stats${refresh ? '?refresh=true' : ''}`)).catch(e => ({ error: e.message, local: null }));
+  if (S.view !== 'channel' || S.tab !== 'stats' || S.cid !== cid) return;  // mientras tanto cambiaste de pantalla
+  if (quiet && !r.local) return;  // fallo puntual: se queda lo que había
+  S.statsAt = Date.now();
   await refreshIdentity();
   const L = r.local || {}, Y = r.youtube, yt = S.ch.youtube_estado || {};
   el.innerHTML = `
-    ${Y ? `<div class="grid cols-3">
+    ${Y ? `<div class="row" style="margin-bottom:10px;gap:8px"><span class="dim small">${Y.obsoleto ? esc(Y.motivo || 'YouTube no respondió') + ': cifras de las ' : 'En YouTube a las '}${esc(Y.actualizado)}. Las visualizaciones pueden ir unas horas por detrás de YouTube Studio.</span><span class="spacer"></span><button class="btn sm" onclick="statsReload(this)">↻ Actualizar</button></div><div class="grid cols-3">
         <div class="stat hero"><span>Suscriptores</span><b>${Y.ocultos ? 'Ocultos' : fmtN(Y.suscriptores)}</b></div>
         <div class="stat"><span>Visualizaciones totales</span><b>${fmtN(Y.vistas)}</b></div>
         <div class="stat"><span>Vídeos públicos</span><b>${fmtN(Y.videos)}</b></div></div>`
       : `<div class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="margin:0 0 4px">Conecta YouTube para ver tus cifras</h2><div class="muted small">${r.error ? esc(r.error) : 'Suscriptores, visualizaciones y cómo van tus últimos vídeos. Gratis, con la API oficial de YouTube.'}</div></div><button class="btn primary" onclick="go('#/c/${S.cid}/ajustes')">Conectar</button></div>`}
-    <h3>En la app</h3>
+    <h3>En la app <span class="dim small" style="font-weight:400">· vídeos y Shorts</span></h3>
     <div class="grid cols-4">
       <div class="stat"><span>Produciendo</span><b>${L.producing ?? 0}</b></div>
-      <div class="stat"><span>Listos para publicar</span><b>${L.ready ?? 0}</b></div>
+      <div class="stat"><span>Sin subir</span><b>${L.ready ?? 0}</b></div>
       <div class="stat"><span>Programados</span><b>${L.scheduled ?? 0}</b></div>
-      <div class="stat"><span>Publicados</span><b>${L.published ?? 0}</b></div>
+      <div class="stat"><span>Publicados desde la app</span><b>${L.published ?? 0}</b></div>
     </div>
-    <div class="row" style="margin:26px 0 12px"><h2 style="margin:0">Próximos vídeos</h2><span class="spacer"></span>${Y ? `<span class="dim small">Cifras de las ${esc(Y.actualizado)}</span><button class="btn sm ghost" onclick="tabStats(true)">↻</button>` : ''}</div>
+    ${planStrip(L.plan)}
+    <div class="row" style="margin:26px 0 12px"><h2 style="margin:0">Próximos vídeos</h2></div>
     ${upcomingGrid(L.upcoming || [])}`;
+}
+
+async function statsReload(btn) {  // pide cifras nuevas a YouTube y vuelve a leer lo programado
+  btn.disabled = true; btn.textContent = 'Actualizando…';
+  if (S.ch.youtube_estado?.authorized) await api(P('/sync?force=true'), { method: 'POST' }).catch(() => {});
+  await tabStats(true, true);
+}
+// Estadísticas y resumen se ponen al día solos: cada 5 minutos y al volver a la ventana
+function autoStats() {
+  if (S.off || document.hidden) return;
+  const old = Date.now() - (S.statsAt || 0);
+  if (S.view === 'channel' && S.tab === 'stats' && old > 60000) tabStats(false, true);
+  else if (S.view === 'home' && Date.now() - (S.homeAt || 0) > 60000) viewHome();
+}
+setInterval(() => { if (Date.now() - Math.max(S.statsAt || 0, S.homeAt || 0) > 300000) autoStats(); }, 30000);
+window.addEventListener('focus', autoStats);
+document.addEventListener('visibilitychange', autoStats);
+
+/* ---------- calendario del canal ---------- */
+const CAL_STATE = {
+  published: ['Publicado', 'var(--ok, #2f9e5b)'], uploaded: ['Programado en YouTube', 'var(--acc)'],
+  marked: ['Marcado como programado', '#8a7bd8'], pending: ['Pendiente de subir', '#d9a21b'], late: ['Fecha pasada sin subir', 'var(--err, #d64545)'],
+  free: ['Hueco libre del ciclo', 'transparent'],
+};
+async function tabCal(month) {
+  const el = $('#tabview');
+  if (!month) month = S.calMonth || '';
+  S.calMonth = month;
+  if (!el.querySelector('.cal')) el.innerHTML = '<div class="skel" style="height:560px"></div>';
+  const r = await api(P(`/calendar${month ? '?month=' + month : ''}`)).catch(e => ({ error: e.message }));
+  if (r.error) { el.innerHTML = `<div class="alert">${esc(r.error)}</div>`; return; }
+  const first = new Date(r.year, r.month - 1, 1), offset = (first.getDay() + 6) % 7, nDays = new Date(r.year, r.month, 0).getDate();
+  const ym = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
+  const prev = r.month === 1 ? ym(r.year - 1, 12) : ym(r.year, r.month - 1), next = r.month === 12 ? ym(r.year + 1, 1) : ym(r.year, r.month + 1);
+  const title = (t => t[0].toUpperCase() + t.slice(1))(first.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }));
+  const C = r.counts;
+  const chip = it => {
+    const [label, col] = CAL_STATE[it.state] || CAL_STATE.pending;
+    const kind = it.kind === 'short' ? 'Short' : 'Vídeo';
+    const yurl = it.youtube_id ? `https://youtu.be/${it.youtube_id}` : '';
+    if (it.state === 'free') return `<div class="cal-chip" data-free="${it.time}" style="border:1px dashed var(--line2);color:var(--dim)" title="${esc(kind + ' · ' + it.time + ' · ' + label)}"><b>${it.time}</b> <span class="cal-k ${it.kind}">${it.kind === 'short' ? 'S' : 'V'}</span> libre</div>`;
+    const movable = it.state !== 'published' && (it.pid || it.youtube_id);
+    const href = it.pid ? `#/c/${S.cid}/videos/${encodeURIComponent(it.pid)}` : yurl;
+    const info = esc(JSON.stringify({ pid: it.pid || '', n: it.n ?? 0, yt: it.youtube_id || '', time: it.time, title: it.title, kind, href, state: it.state }));
+    return `<div class="cal-item ${movable ? 'movable' : ''}" ${movable ? 'draggable="true" ondragstart="calDrag(event)"' : ''} data-move='${info}'>
+      <${href ? 'a' : 'div'} class="cal-chip" ${href ? `href="${esc(href)}" draggable="false"` : ''} ${it.pid ? `onclick="calOpen(event)"` : href ? 'target="_blank"' : ''} style="background:color-mix(in srgb, ${col} 16%, var(--panel));border-left:3px solid ${col}" title="${esc(kind + ' · ' + it.time + ' · ' + it.title + ' · ' + label + ' · pulsa para verlo')}"><b>${it.time}</b> <span class="cal-k ${it.kind}">${it.kind === 'short' ? 'S' : 'V'}</span> ${esc(it.title)}</${href ? 'a' : 'div'}>
+      <span class="cal-acts">${yurl && it.pid && it.state === 'published' ? `<a href="${esc(yurl)}" target="_blank" title="Ver en YouTube" aria-label="Ver en YouTube">▶</a>` : ''}${movable ? '<button onclick="calEdit(event)" title="Cambiar día u hora" aria-label="Cambiar día u hora">✎</button>' : ''}</span></div>`;
+  };
+  let cells = '';
+  for (let i = 0; i < offset; i++) cells += '<div class="cal-day out"></div>';
+  for (let d = 1; d <= nDays; d++) {
+    const iso = `${ym(r.year, r.month)}-${String(d).padStart(2, '0')}`, items = r.days[iso] || [];
+    const real = items.filter(x => x.state !== 'free');
+    cells += `<div class="cal-day ${iso === r.today ? 'today' : ''} ${iso < r.today ? 'past' : ''}" data-date="${iso}" ondragover="calOver(event)" ondragleave="this.classList.remove('drop')" ondrop="calDrop(event)"><div class="cal-n"><span>${d}</span>${real.length ? `<span class="dim">${real.length}</span>` : ''}</div>${items.map(chip).join('')}</div>`;
+  }
+  el.innerHTML = `<div class="cal">
+    <div class="row" style="margin-bottom:12px;gap:8px"><button class="btn sm ghost" onclick="tabCal('${prev}')" aria-label="Mes anterior">‹</button>
+      <h2 style="margin:0;min-width:180px;text-align:center">${esc(title)}</h2>
+      <button class="btn sm ghost" onclick="tabCal('${next}')" aria-label="Mes siguiente">›</button><button class="btn sm ghost" onclick="tabCal('${r.today.slice(0, 7)}')">Hoy</button>
+      <span class="spacer"></span><span class="small muted">${C.video} vídeo${C.video === 1 ? '' : 's'} · ${C.short} Short${C.short === 1 ? '' : 's'} · ${C.published} publicado${C.published === 1 ? '' : 's'}</span>
+      ${C.pending ? `<span class="badge gold">${C.pending} pendiente${C.pending === 1 ? '' : 's'} de subir</span>` : ''}
+      <button class="btn sm" onclick="calReorder(this)" title="Recoloca todo lo pendiente con el ritmo de tus ajustes">↻ Reordenar desde…</button></div>
+    <div class="cal-grid">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(x => `<div class="cal-h">${x}</div>`).join('')}${cells}</div>
+    <div class="row small muted" style="margin-top:12px;gap:14px;flex-wrap:wrap">${Object.entries(CAL_STATE).filter(([k]) => k !== 'free' || r.cycle).map(([k, [l, c]]) => `<span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:3px;${k === 'free' ? 'border:1px dashed var(--line2)' : `background:${c}`}"></i>${l}</span>`).join('')}
+      <span class="row" style="gap:6px"><span class="cal-k video">V</span> vídeo largo <span class="cal-k short">S</span> Short</span></div>
+  </div>`;
+}
+
+/* ---------- calendario general: todos los canales juntos ---------- */
+function gcalHidden() { try { return new Set(JSON.parse(localStorage.getItem('cc-gcal-off') || '[]')); } catch (e) { return new Set(); } }
+function gcalToggle(cid) {
+  const off = gcalHidden(); off.has(cid) ? off.delete(cid) : off.add(cid);
+  try { localStorage.setItem('cc-gcal-off', JSON.stringify([...off])); } catch (e) {}
+  viewCalendar();
+}
+async function viewCalendar(month) {
+  const view = $('#view');
+  if (!month) month = S.gcalMonth || '';
+  S.gcalMonth = month;
+  if (!view.querySelector('.gcal')) view.innerHTML = '<div class="skel" style="height:640px"></div>';
+  const r = await api(`/api/calendar${month ? '?month=' + month : ''}`).catch(e => ({ error: e.message }));
+  if (S.view !== 'calendar') return;
+  if (r.error) { view.innerHTML = `<div class="alert">${esc(r.error)}</div>`; return; }
+  const off = gcalHidden(), chs = r.channels, byId = Object.fromEntries(chs.map(c => [c.id, c]));
+  const shown = chs.filter(c => !off.has(c.id));
+  const first = new Date(r.year, r.month - 1, 1), offset = (first.getDay() + 6) % 7, nDays = new Date(r.year, r.month, 0).getDate();
+  const ym = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
+  const prev = r.month === 1 ? ym(r.year - 1, 12) : ym(r.year, r.month - 1), next = r.month === 12 ? ym(r.year + 1, 1) : ym(r.year, r.month + 1);
+  const title = (t => t[0].toUpperCase() + t.slice(1))(first.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }));
+  const tot = { video: 0, short: 0, published: 0, pending: 0 };
+  shown.forEach(c => Object.keys(tot).forEach(k => tot[k] += c.counts[k] || 0));
+  let gaps = 0;
+  const chip = it => {
+    const c = byId[it.cid] || {}, col = c.color || 'var(--acc)';
+    const [label, stc] = CAL_STATE[it.state] || CAL_STATE.pending;
+    const kind = it.kind === 'short' ? 'Short' : 'Vídeo';
+    const yurl = it.youtube_id ? `https://youtu.be/${it.youtube_id}` : '';
+    const movable = it.state !== 'published' && (it.pid || it.youtube_id);
+    const href = it.pid ? `#/c/${it.cid}/videos/${encodeURIComponent(it.pid)}` : yurl;
+    const info = esc(JSON.stringify({ cid: it.cid, pid: it.pid || '', n: it.n ?? 0, yt: it.youtube_id || '', time: it.time, title: it.title, kind: `${kind} · ${c.nombre || ''}`, href, state: it.state }));
+    return `<div class="cal-item ${movable ? 'movable' : ''}" ${movable ? 'draggable="true" ondragstart="calDrag(event)"' : ''} data-move='${info}'>
+      <${href ? 'a' : 'div'} class="cal-chip" ${href ? `href="${esc(href)}" draggable="false"` : ''} ${it.pid ? 'onclick="calOpen(event)"' : href ? 'target="_blank"' : ''} style="background:color-mix(in srgb, ${col} 18%, var(--panel));border-left:3px solid ${col}" title="${esc(c.nombre + ' · ' + kind + ' · ' + it.time + ' · ' + it.title + ' · ' + label)}"><b>${it.time}</b> <span class="cal-k ${it.kind}">${it.kind === 'short' ? 'S' : 'V'}</span><span class="gcal-tag" style="background:${col}">${esc(initials(c.nombre || '?'))}</span><span class="gcal-st" style="background:${stc}" title="${esc(label)}"></span> ${esc(it.title)}</${href ? 'a' : 'div'}>
+      <span class="cal-acts">${yurl && it.pid && it.state === 'published' ? `<a href="${esc(yurl)}" target="_blank" title="Ver en YouTube" aria-label="Ver en YouTube">▶</a>` : ''}${movable ? '<button onclick="calEdit(event)" title="Cambiar día u hora" aria-label="Cambiar día u hora">✎</button>' : ''}</span></div>`;
+  };
+  let cells = '';
+  for (let i = 0; i < offset; i++) cells += '<div class="cal-day out"></div>';
+  for (let d = 1; d <= nDays; d++) {
+    const iso = `${ym(r.year, r.month)}-${String(d).padStart(2, '0')}`;
+    const all = (r.days[iso] || []).filter(x => !off.has(x.cid));
+    const real = all.filter(x => x.state !== 'free');
+    // hueco: un canal sin nada ese día cuando su ritmo pide publicar (una al día, o un hueco libre de su ciclo)
+    const missing = iso < r.today ? [] : shown.filter(c => !real.some(x => x.cid === c.id)
+      && (c.modo === 'diario' || all.some(x => x.cid === c.id && x.state === 'free')));
+    gaps += missing.length;
+    cells += `<div class="cal-day ${iso === r.today ? 'today' : ''} ${iso < r.today ? 'past' : ''}" data-date="${iso}" ondragover="calOver(event)" ondragleave="this.classList.remove('drop')" ondrop="calDrop(event)"><div class="cal-n"><span>${d}</span>${real.length ? `<span class="dim">${real.length}</span>` : ''}</div>${(S.gcalOpen === iso || real.length <= 8 ? real : real.slice(0, 7)).map(chip).join('')}
+      ${real.length > 8 ? `<button class="btn sm ghost" style="justify-content:center" onclick="S.gcalOpen = S.gcalOpen === '${iso}' ? '' : '${iso}'; viewCalendar()">${S.gcalOpen === iso ? 'Ver menos' : `+${real.length - 7} más`}</button>` : ''}
+      ${missing.length ? `<div class="gcal-gaps" title="${esc('Sin nada programado: ' + missing.map(c => c.nombre).join(', '))}">${missing.map(c => `<i class="gcal-gap" style="border-color:${c.color}"></i>`).join('')}</div>` : ''}</div>`;
+  }
+  const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  view.innerHTML = `<div class="gcal"><div class="eyebrow">Todos los canales</div><h1 style="margin-top:4px">Calendario general</h1>
+    <p class="sub">Lo que sale cada día en todos tus canales. Pulsa una pieza para abrirla, arrástrala o usa ✎ para cambiarla de día. Los círculos discontinuos son días en los que ese canal aún no tiene nada.</p>
+    <div class="gcal-chans">${chs.map(c => `<button class="gcal-ch ${off.has(c.id) ? 'off' : ''}" onclick="gcalToggle('${c.id}')" title="${off.has(c.id) ? 'Mostrar' : 'Ocultar'} este canal"><i style="background:${c.color}"></i>${esc(c.nombre)} <small>${c.error ? '⚠' : c.counts.video + c.counts.short}</small></button>`).join('') || '<div class="empty">Aún no hay canales.</div>'}</div>
+    <div class="row" style="margin-bottom:12px;gap:8px"><button class="btn sm ghost" onclick="viewCalendar('${prev}')" aria-label="Mes anterior">‹</button>
+      <h2 style="margin:0;min-width:180px;text-align:center">${esc(title)}</h2>
+      <button class="btn sm ghost" onclick="viewCalendar('${next}')" aria-label="Mes siguiente">›</button><button class="btn sm ghost" onclick="viewCalendar('${r.today.slice(0, 7)}')">Hoy</button>
+      <span class="spacer"></span><span class="small muted">${pl(tot.video, 'vídeo', 'vídeos')} · ${pl(tot.short, 'Short', 'Shorts')} · ${pl(tot.published, 'publicado', 'publicados')}</span>
+      ${tot.pending ? `<span class="badge gold">${pl(tot.pending, 'pendiente', 'pendientes')} de subir</span>` : ''}
+      ${gaps ? `<span class="badge" title="Días que vienen en los que algún canal aún no tiene nada">${pl(gaps, 'hueco', 'huecos')} sin cubrir</span>` : `<span class="badge ok">Todo cubierto</span>`}</div>
+    <div class="cal-grid">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(x => `<div class="cal-h">${x}</div>`).join('')}${cells}</div>
+    <div class="row small muted" style="margin-top:12px;gap:14px;flex-wrap:wrap">${Object.entries(CAL_STATE).filter(([k]) => k !== 'free').map(([k, [l, c]]) => `<span class="row" style="gap:6px"><i class="gcal-st" style="background:${c};width:10px;height:10px"></i>${l}</span>`).join('')}
+      <span class="row" style="gap:6px"><i class="gcal-gap" style="border-color:var(--muted)"></i>Sin nada ese día</span>
+      <span class="row" style="gap:6px"><span class="cal-k video">V</span> vídeo largo <span class="cal-k short">S</span> Short</span></div>
+    ${chs.filter(c => c.error).map(c => `<div class="alert" style="margin-top:10px">${esc(c.nombre)}: ${esc(c.error)}</div>`).join('')}
+  </div>`;
+}
+
+let _calDrag = null;
+function calOpen(e) {  // abre el vídeo o el Short mismo dentro de la app
+  e.preventDefault();
+  const m = JSON.parse(e.currentTarget.closest('.cal-item').dataset.move);
+  S.ptab = m.n ? 'shorts' : 'video'; S.focusShort = m.n || 0;
+  go(m.href);
+}
+function calDrag(e) { _calDrag = JSON.parse(e.currentTarget.dataset.move); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'x'); }
+function calOver(e) { if (!_calDrag) return; const day = e.currentTarget; if (day.dataset.date < new Date().toISOString().slice(0, 10)) return; e.preventDefault(); day.classList.add('drop'); }
+async function calDrop(e) {
+  e.preventDefault(); const day = e.currentTarget; day.classList.remove('drop');
+  const m = _calDrag; _calDrag = null; if (!m) return;
+  const free = e.target.closest('[data-free]');  // soltarlo encima de un hueco libre usa la hora de ese hueco
+  await calMove(m, day.dataset.date, free ? free.dataset.free : m.time);
+}
+async function calMove(m, date, time) {
+  try {
+    const body = JSON.stringify({ n: m.n, iso: `${date}T${time}:00`, youtube_id: m.yt });
+    const base = m.cid ? `/api/channels/${m.cid}` : P();  // en el calendario general cada pieza lleva su canal
+    const r = m.pid ? await api(`${base}/projects/${encodeURIComponent(m.pid)}/move`, { method: 'POST', body })
+                    : await api(`${base}/calendar/move`, { method: 'POST', body });
+    if (r.youtube && r.youtube !== 'ok') toast(r.youtube, 'err');
+    else toast(r.youtube === 'ok' ? 'Movido, también en YouTube' : 'Movido');
+    if (r.note) toast(r.note, 'err');
+  } catch (err) { toast(err.message, 'err'); }
+  if (S.view === 'calendar') viewCalendar(); else tabCal();
+}
+function calEdit(e) {
+  e.preventDefault(); e.stopPropagation();
+  const chip = e.currentTarget.closest('.cal-item'), m = JSON.parse(chip.dataset.move), date = chip.closest('.cal-day').dataset.date;
+  document.querySelector('.cal-pop')?.remove();
+  const pop = document.createElement('div');
+  pop.className = 'cal-pop';
+  pop.innerHTML = `<div class="small muted">${esc(m.kind)}${m.state === 'uploaded' ? ' · programado en YouTube' : ''}</div><b style="display:block;margin:2px 0 10px">${esc(m.title)}</b>
+    <div class="row" style="gap:8px;flex-wrap:nowrap"><input type="date" class="input" value="${date}" min="${new Date().toISOString().slice(0, 10)}"><input type="time" class="input" value="${m.time}" style="max-width:110px"></div>
+    ${m.yt ? '<div class="small dim" style="margin-top:6px">Ya está subido: la fecha también se cambia en YouTube.</div>' : ''}
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm primary">Guardar</button>${m.yt ? `<a class="btn sm ghost" href="https://youtu.be/${esc(m.yt)}" target="_blank">Ver en YouTube</a>` : ''}<span class="spacer"></span><button class="btn sm ghost" data-x>Cancelar</button></div>`;
+  document.body.appendChild(pop);
+  const b = chip.getBoundingClientRect();
+  pop.style.left = Math.max(12, Math.min(innerWidth - pop.offsetWidth - 12, b.left)) + 'px';
+  pop.style.top = (b.bottom + pop.offsetHeight + 12 > innerHeight ? b.top - pop.offsetHeight - 6 : b.bottom + 6) + scrollY + 'px';
+  const [d, t] = pop.querySelectorAll('input');
+  pop.querySelector('.primary').onclick = () => { pop.remove(); calMove(m, d.value, t.value); };
+  pop.querySelector('[data-x]').onclick = () => pop.remove();
+  setTimeout(() => document.addEventListener('mousedown', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('mousedown', off); } }), 0);
+}
+
+const MODO_TXT = { ciclo: 'tu ciclo', diario: 'una publicación al día', semanal: 'vídeo semanal + Shorts' };
+function calReorder(btn) {
+  document.querySelector('.cal-pop')?.remove();
+  const tom = new Date(); tom.setDate(tom.getDate() + 1);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const pop = document.createElement('div');
+  pop.className = 'cal-pop'; pop.style.width = '440px';
+  pop.innerHTML = `<b>Reordenar el calendario</b>
+    <p class="small muted" style="margin:4px 0 10px">Recoloca todo lo pendiente a partir de ese día con ${esc(MODO_TXT[S.ch.publicacion.modo || 'diario'] || 'tu ritmo')} (Ajustes del canal). Se mantiene el orden y cada Short va después de su vídeo. Lo publicado no se toca.</p>
+    <div class="row" style="gap:8px;flex-wrap:nowrap"><label class="small" style="white-space:nowrap">Desde el</label><input type="date" class="input" value="${iso(tom)}" min="${iso(new Date())}"></div>
+    <label class="check small" style="margin-top:8px"><input type="checkbox"> Mover también lo ya subido a YouTube <span class="dim">(cambia su fecha allí)</span></label>
+    <div class="cal-prev" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm" data-prev>Ver cómo queda</button><button class="btn sm primary" data-apply disabled>Aplicar</button><span class="spacer"></span><button class="btn sm ghost" data-x>Cancelar</button></div>`;
+  document.body.appendChild(pop);
+  const b = btn.getBoundingClientRect();
+  pop.style.left = Math.max(12, Math.min(innerWidth - pop.offsetWidth - 12, b.right - pop.offsetWidth)) + 'px';
+  pop.style.top = b.bottom + 6 + scrollY + 'px';
+  const date = pop.querySelector('input[type=date]'), up = pop.querySelector('input[type=checkbox]'), out = pop.querySelector('.cal-prev'), apply = pop.querySelector('[data-apply]');
+  const fmt = s => new Date(s).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const run = async (aplicar) => {
+    const body = JSON.stringify({ desde: date.value, incluir_subidos: up.checked, aplicar });
+    try {
+      const r = await api(P('/calendar/reorder'), { method: 'POST', body });
+      if (aplicar) {
+        pop.remove(); toast(`Reordenado: ${r.changed} cambio${r.changed === 1 ? '' : 's'}`);
+        if (r.youtube_errors.length) toast('YouTube: ' + r.youtube_errors.slice(0, 2).join(' · '), 'err');
+        tabCal(); return;
+      }
+      const ch = r.moves.filter(m => m.changed);
+      out.innerHTML = !r.moves.length ? '<div class="small muted">No hay nada pendiente desde ese día.</div>'
+        : `<div class="small" style="margin-bottom:6px"><b>${ch.length}</b> de ${r.moves.length} piezas cambian de fecha · la última sale el ${fmt(r.until)} · ${r.kept} se quedan fijas</div>
+           <div style="max-height:240px;overflow:auto;border-radius:10px;background:var(--panel2);padding:6px 8px">${ch.map(m => `<div class="small" style="display:flex;gap:6px;padding:3px 0;border-bottom:1px solid var(--line2)"><span class="cal-k ${m.kind}">${m.kind === 'short' ? 'S' : 'V'}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.title)}</span><span class="dim" style="white-space:nowrap">${fmt(m.old)} → <b style="color:var(--text)">${fmt(m.new)}</b></span></div>`).join('') || '<div class="small muted">Todo ya está como pide tu ritmo.</div>'}</div>`;
+      apply.disabled = !ch.length;
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  pop.querySelector('[data-prev]').onclick = () => run(false);
+  date.onchange = up.onchange = () => { apply.disabled = true; run(false); };
+  apply.onclick = () => run(true);
+  pop.querySelector('[data-x]').onclick = () => pop.remove();
+  run(false);
 }
 
 function upcomingGrid(list) {
@@ -1143,7 +1454,7 @@ function upcomingGrid(list) {
     const day = d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
     const thumb = u.thumb_url || `/api/channels/${S.cid}/thumb/${encodeURIComponent(u.pid)}/${u.n}?v=${u.v}`;
     const href = u.pid ? `#/c/${S.cid}/videos/${encodeURIComponent(u.pid)}` : `https://youtu.be/${u.youtube_id}`;
-    return `<a class="up-card ${u.kind}" href="${href}" ${u.pid ? '' : 'target="_blank"'}>
+    return `<a class="up-card ${u.kind}" href="${href}" ${u.pid ? '' : 'target="_blank"'} ${d.getTime() > now ? `data-at="${d.getTime()}"` : ''}>
       <div class="up-thumb"><img src="${esc(thumb)}" alt="" loading="lazy" onerror="this.remove()"><span class="up-kind">${u.kind === 'short' ? 'Short' : 'Vídeo'}</span></div>
       <div class="up-body"><div class="up-when ${d.getTime() < now ? 'late' : ''}">${esc(day)} · ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</div>
         <div class="up-title">${esc(u.title)}</div>
@@ -1254,8 +1565,9 @@ function fieldInput(e) {
   if (el.dataset.t === 'int') v = parseInt(v, 10);
   if (el.dataset.t === 'list') v = String(v).split(',').map(x => parseInt(x.trim(), 10)).filter(x => !isNaN(x));
   if (el.dataset.t === 'pct') v = parseFloat(v) / 100;
+  if (el.dataset.t === 'hours') v = String(v).split(',').map(x => x.trim()).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => x.padStart(5, '0'));
   const out = el.parentElement.querySelector('output'); if (out) out.textContent = el.dataset.t === 'pct' ? Math.round(v * 100) + ' %' : v;
-  chSet(path, v, el.dataset.after === 'preview' ? refreshPreviews : null);
+  chSet(path, v, el.dataset.after === 'preview' ? refreshPreviews : el.dataset.after === 'config' ? tabConfig : null);
 }
 const inp = (k, label, opts = {}) => {
   const v = getPath(S.ch, k) ?? '';
@@ -1317,12 +1629,28 @@ function refreshPreviews() {
 
 /* ---------- ajustes del canal ---------- */
 const IMG_SRC = { nasa: 'NASA (espacio, dominio público)', wikimedia: 'Wikimedia Commons (cuadros, mapas, ruinas)', met: 'The Met (objetos y arte, CC0)', pexels: 'Pexels', pixabay: 'Pixabay', local: 'Tus fotos (último recurso)' };
-const VID_SRC = { monigote: 'Monigotes animados (los dibuja la app, sin descargas)', local_match: 'Tus clips (si el nombre coincide)', pexels: 'Pexels', pixabay: 'Pixabay', nasa: 'NASA', wikimedia: 'Wikimedia Commons', local: 'Tus clips (cualquiera, último recurso)' };
+const VID_SRC = { monigote: 'Monigotes animados (los dibuja la app, sin descargas)', pixel: 'Pixel-art de videojuego retro (lo dibuja la app, sin descargas)', local_match: 'Tus clips (si el nombre coincide)', pexels: 'Pexels', pixabay: 'Pixabay', nasa: 'NASA', wikimedia: 'Wikimedia Commons', local: 'Tus clips (cualquiera, último recurso)' };
 function sourcesEditor(k, all) {
   const on = getPath(S.ch, k) || [], order = [...on.filter(x => all[x]), ...Object.keys(all).filter(x => !on.includes(x))];
   return `<div class="grid" style="gap:6px" data-src="${k}">${order.map((s, i) => `<div class="row" style="flex-wrap:nowrap;gap:8px">
       <label class="check" style="flex:1"><input type="checkbox" ${on.includes(s) ? 'checked' : ''} onchange="toggleSrc('${k}','${s}',this.checked)"> ${all[s]}</label>
       ${on.includes(s) && on.indexOf(s) > 0 ? `<button class="btn sm ghost" title="Subir prioridad" onclick="moveSrc('${k}','${s}')">↑</button>` : ''}</div>`).join('')}</div>`;
+}
+async function translateExisting(btn) {
+  btn.disabled = true;
+  const out = $('#tr-status');
+  try { await api(P('/youtube/translate'), { method: 'POST' }); } catch (e) { toast(e.message, 'err'); btn.disabled = false; return; }
+  const cid = S.cid;
+  const tick = async () => {
+    let st; try { st = await api(`/api/channels/${cid}/youtube/translate`); } catch (e) { return; }
+    const el = $('#tr-status');
+    if (st.state === 'running') { if (el) el.textContent = `Traduciendo… ${st.done} de ${st.total || '?'}`; setTimeout(tick, 2000); return; }
+    if (btn.isConnected) btn.disabled = false;
+    if (st.state === 'error') { if (el) el.textContent = ''; toast(st.message || 'No se pudo traducir', 'err'); return; }
+    const txt = `Listo: ${st.done - st.skipped - st.errors} traducidos, ${st.skipped} ya lo estaban${st.errors ? `, ${st.errors} con error` : ''}.`;
+    if (el) el.textContent = txt; toast(txt, st.errors ? 'err' : 'ok');
+  };
+  out && (out.textContent = 'Empezando…'); setTimeout(tick, 1500);
 }
 function toggleSrc(k, s, on) { let l = [...(getPath(S.ch, k) || [])]; l = on ? [...l.filter(x => x !== s), s] : l.filter(x => x !== s); deepMerge(S.ch, nest(k, l)); chSet(k, l, tabConfig); }
 function moveSrc(k, s) { const l = [...getPath(S.ch, k)]; const i = l.indexOf(s); [l[i - 1], l[i]] = [l[i], l[i - 1]]; deepMerge(S.ch, nest(k, l)); chSet(k, l, tabConfig); }
@@ -1376,17 +1704,18 @@ async function tabConfig() {
   </div><div>
     <div class="card"><h2>YouTube</h2>
       ${!S.set.google_client_secret ? `<p class="small muted" style="margin-top:0">Primero sube la credencial de Google en <a href="#/ajustes">Ajustes</a> (solo una vez para todos los canales).</p>`
-        : yt.authorized ? `<div class="row">${c.youtube?.miniatura ? `<img src="${esc(c.youtube.miniatura)}" style="width:40px;height:40px;border-radius:50%">` : ''}<div style="flex:1"><b>${esc(c.youtube?.titulo || 'Canal conectado')}</b><div class="small muted">Puedes subir, programar y ver estadísticas.</div></div>${c.youtube?.url ? `<a class="btn sm ghost" href="${esc(c.youtube.url)}" target="_blank">Abrir</a>` : ''}<button class="btn sm ghost danger" onclick="ytDisconnect()">Desconectar</button></div>`
+        : yt.authorized ? `<div class="row">${c.youtube?.miniatura ? `<img src="${esc(c.youtube.miniatura)}" style="width:40px;height:40px;border-radius:50%">` : ''}<div style="flex:1"><b>${esc(c.youtube?.titulo || 'Canal conectado')}</b><div class="small muted">Puedes subir, programar y ver estadísticas.${yt.analytics ? ' <span style="color:var(--ok)">✓ Cifras exactas por día.</span>' : ' <a href="javascript:void 0" onclick="ytReconnect(S.cid, this)">Activar cifras exactas por día</a>'}${yt.analytics_error ? `<div class="alert" style="margin-top:6px">${esc(yt.analytics_error)}</div>` : ''}</div></div>${c.youtube?.url ? `<a class="btn sm ghost" href="${esc(c.youtube.url)}" target="_blank">Abrir</a>` : ''}<button class="btn sm ghost danger" onclick="ytDisconnect()">Desconectar</button></div>`
         : yt.connecting ? `<div class="row"><span class="badge gold">Esperando…</span><span class="small muted">Autoriza en la ventana del navegador que se ha abierto. Elige la cuenta o el canal de marca de <b>${esc(c.nombre)}</b>.</span></div>`
         : `<p class="small muted" style="margin-top:0">Se abrirá el navegador para que elijas la cuenta de Google y el canal. Si Google avisa de «app no verificada», pulsa Configuración avanzada → Ir a (nombre de tu app).</p>${yt.error ? `<div class="alert">${esc(yt.error)}</div>` : ''}<button class="btn primary" onclick="ytConnect(this)">Conectar con YouTube</button>`}
     </div>
     <div class="card"><h2>Calendario de publicación</h2><div class="form-grid">
-      ${sel('publicacion.modo', 'Ritmo de publicación', [['diario', 'Una publicación cada día (vídeo o Short)'], ['semanal', 'Vídeo largo un día fijo + Shorts después']], { hint: 'Con «cada día», la app reparte el vídeo largo y los Shorts en los días libres seguidos, contando lo que ya tienes programado en YouTube.' })}
+      ${sel('publicacion.modo', 'Ritmo de publicación', [['diario', 'Una publicación cada día (vídeo o Short)'], ['semanal', 'Vídeo largo un día fijo + Shorts después'], ['ciclo', 'Ciclo que se repite (p. ej. un día vídeo, al otro 3 Shorts)']], { after: 'config', hint: 'Con «cada día», la app reparte el vídeo largo y los Shorts en los días libres seguidos. Con «ciclo» decides cuántos vídeos y Shorts salen cada día, y la secuencia se repite.' })}
+      ${(c.publicacion.modo || 'diario') === 'ciclo' ? cycleEditor(c) : `
       ${sel('publicacion.dia', 'Día de publicación del vídeo largo (ritmo semanal)', DAYS.map((d, i) => [i, d]), { t: 'int', hint: 'La app propone el siguiente hueco libre en este día de la semana.' })}
       ${inp('publicacion.hora', 'Hora del vídeo largo', { type: 'time', hint: 'En la zona horaria de abajo. La app te muestra también la hora en EE. UU.' })}
       ${inp('publicacion.hora_shorts', 'Hora de los Shorts', { type: 'time', hint: 'A qué hora se programan los Shorts.' })}
       ${inp('publicacion.dias_shorts', 'Días entre el vídeo largo y sus 3 Shorts', { t: 'list', hint: '«2, 4, 6» = un Short 2, 4 y 6 días después del vídeo largo.' })}
-      ${inp('publicacion.cada_dias_shorts', 'Shorts sueltos: uno cada X días', { type: 'number', t: 'int', min: 1, hint: 'Para proyectos de «Solo Shorts»: 1 = uno al día.' })}
+      ${inp('publicacion.cada_dias_shorts', 'Shorts sueltos: uno cada X días', { type: 'number', t: 'int', min: 1, hint: 'Para proyectos de «Solo Shorts»: 1 = uno al día.' })}`}
       ${sel('publicacion.zona', 'Tu zona horaria', ['Europe/Berlin', 'Europe/Madrid', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'America/Mexico_City', 'America/Bogota', 'America/Buenos_Aires', 'Asia/Tokyo', 'Australia/Sydney'])}
     </div></div>
     <div class="card"><h2>YouTube: textos</h2><div class="grid">
@@ -1394,6 +1723,12 @@ async function tabConfig() {
       ${sel('publicacion.categoria', 'Categoría de YouTube', [['27', 'Educación'], ['28', 'Ciencia y tecnología'], ['22', 'Gente y blogs'], ['24', 'Entretenimiento'], ['19', 'Viajes y eventos'], ['26', 'Consejos y estilo'], ['15', 'Mascotas y animales'], ['10', 'Música']], { hint: 'La categoría que se pone al subir desde la app.' })}
       ${inp('publicacion.miniatura_estilo', 'Estilo visual de las miniaturas (en inglés)', { type: 'textarea', hint: 'Se añade a los 3 prompts de miniatura que la app te prepara para pegar en ChatGPT. Describe colores, luz y ambiente.' })}
       ${inp('publicacion.miniatura_escala', 'Objeto de comparación para la miniatura B (en inglés)', { ph: 'a tiny Earth, a spacecraft…', hint: 'La miniatura B pone el tema junto a algo conocido para que impresione su tamaño.' })}
+    </div></div>
+    <div class="card"><h2>Otros idiomas</h2><div class="grid">
+      ${chk('publicacion.traducir_activo', 'Traducir título y descripción al subir', 'config', 'Gratis. Cada espectador ve el título y la descripción en su idioma, y el vídeo aparece en sus búsquedas. Los enlaces y #hashtags no se tocan.')}
+      ${c.publicacion.traducir_activo !== false ? `<div class="f"><label>Idiomas</label><div class="row" style="flex-wrap:wrap;gap:4px 14px">${Object.entries(S.set.idiomas_traduccion || {}).filter(([k]) => k !== (c.idioma || 'en')).map(([k, n]) => `<label class="check"><input type="checkbox" ${(c.publicacion.traducir || []).includes(k) ? 'checked' : ''} onchange="toggleSrc('publicacion.traducir','${k}',this.checked)"> ${esc(n)}</label>`).join('')}</div></div>
+      ${yt.authorized ? `<div class="row"><button class="btn sm" onclick="translateExisting(this)">Traducir los vídeos ya subidos</button><span class="small muted" id="tr-status"></span></div>` : ''}` : ''}
+      <p class="small muted" style="margin:0"><b>Audio en otros idiomas:</b> actívalo una vez en YouTube Studio › Configuración › Valores predeterminados de subida › Configuración avanzada › «Doblaje automático». YouTube dobla cada vídeo gratis y lo pone como pista de audio.</p>
     </div></div>
     <div class="card"><h2>Carpetas</h2><div class="grid">
       ${inp('carpetas.exportar', 'Carpeta para «Guardar en carpeta»', { hint: 'Donde se copian el vídeo, los Shorts y los textos al pulsar «Guardar en carpeta». Ahora: ' + esc(c.rutas.exportar), ph: 'Documentos/Canal Central/' + c.nombre })}
@@ -1406,6 +1741,68 @@ async function tabConfig() {
   bindForm($('#cfgForm'));
   if (yt.connecting) setTimeout(pollYt, 2000);
 }
+/* ---------- ritmo de publicación en ciclo ---------- */
+const CYCLE_DEFAULT = [{ videos: 1, shorts: 0 }, { videos: 0, shorts: 3 }];
+const CYCLE_PRESETS = {
+  'v-3s': [{ videos: 1, shorts: 0 }, { videos: 0, shorts: 3 }],
+  'v1s': [{ videos: 1, shorts: 1 }],
+  '3s': [{ videos: 0, shorts: 3 }],
+  'v-s-s': [{ videos: 1, shorts: 0 }, { videos: 0, shorts: 1 }, { videos: 0, shorts: 1 }],
+  'v-2s-2s': [{ videos: 1, shorts: 0 }, { videos: 0, shorts: 2 }, { videos: 0, shorts: 2 }],
+};
+const cycleOf = c => (c.publicacion.ciclo && c.publicacion.ciclo.length ? c.publicacion.ciclo : CYCLE_DEFAULT).map(d => ({ videos: +d.videos || 0, shorts: +d.shorts || 0 }));
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dayLabel = d => d.videos || d.shorts ? [d.videos ? `${d.videos} vídeo${d.videos > 1 ? 's' : ''}` : '', d.shorts ? `${d.shorts} Short${d.shorts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ') : 'Descanso';
+function cycleEditor(c) {
+  if (!c.publicacion.ciclo_inicio || !(c.publicacion.ciclo || []).length) {  // primera vez: el Día 1 es hoy y el ciclo, vídeo / 3 Shorts
+    c.publicacion.ciclo_inicio = c.publicacion.ciclo_inicio || todayISO();
+    c.publicacion.ciclo = cycleOf(c);
+    chSet('publicacion.ciclo_inicio', c.publicacion.ciclo_inicio); chSet('publicacion.ciclo', c.publicacion.ciclo);
+  }
+  const cyc = cycleOf(c), start = c.publicacion.ciclo_inicio;
+  const s0 = new Date(start + 'T12:00:00');
+  const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i);
+    const idx = ((Math.round((d - s0) / 864e5) % cyc.length) + cyc.length) % cyc.length; return { d, idx, plan: cyc[idx] }; });
+  const perWeek = cyc.reduce((a, d) => ({ v: a.v + d.videos, s: a.s + d.shorts }), { v: 0, s: 0 });
+  const wk = 7 / cyc.length;
+  return `<div class="f" style="grid-column:1/-1"><label>Tu ciclo de días (se repite sin fin)</label>
+    <div class="grid" style="gap:6px">${cyc.map((d, i) => `<div class="row" style="flex-wrap:nowrap;gap:8px;background:var(--panel2);border-radius:10px;padding:6px 10px">
+      <b style="min-width:52px">Día ${i + 1}</b>
+      <input type="number" min="0" max="5" value="${d.videos}" style="width:64px" onchange="cycSet(${i},'videos',this.value)"><span class="small muted">vídeo${d.videos === 1 ? '' : 's'}</span>
+      <input type="number" min="0" max="10" value="${d.shorts}" style="width:64px" onchange="cycSet(${i},'shorts',this.value)"><span class="small muted">Shorts</span>
+      <span class="spacer"></span>${cyc.length > 1 ? `<button class="btn sm ghost" title="Quitar este día" onclick="cycDel(${i})">✕</button>` : ''}</div>`).join('')}</div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" onclick="cycAdd()">+ Añadir día</button>
+      <select onchange="if(this.value){cycPreset(this.value)}" style="max-width:260px"><option value="">Plantillas de ciclo…</option>
+        <option value="v-3s">Vídeo / 3 Shorts / vídeo / 3 Shorts…</option><option value="v1s">Cada día: 1 vídeo + 1 Short</option>
+        <option value="3s">Cada día: 3 Shorts</option><option value="v-s-s">Vídeo, Short, Short</option><option value="v-2s-2s">Vídeo, 2 Shorts, 2 Shorts</option></select></div>
+    <span class="hint">Unas ${Math.round(perWeek.v * wk * 10) / 10} vídeos y ${Math.round(perWeek.s * wk * 10) / 10} Shorts por semana. Cada vídeo nuevo va al primer día de vídeo libre y sus Shorts a los siguientes huecos de Shorts. Los proyectos de «Solo Shorts» rellenan los huecos de Shorts. Lo ya programado no se mueve.</span></div>
+    ${inp('publicacion.ciclo_inicio', 'El «Día 1» del ciclo cae el', { type: 'date', after: 'config', hint: 'A partir de esa fecha se cuentan los días del ciclo (hacia delante y hacia atrás).' })}
+    ${inp('publicacion.hora', 'Hora del vídeo largo', { type: 'time', hint: 'Si un día lleva 2 vídeos, el segundo sale 2 horas después.' })}
+    ${inp('publicacion.horas_shorts', 'Horas de los Shorts', { t: 'hours', after: 'config', ph: '12:00, 17:00, 20:00', hint: 'Separadas por comas. Un día con 3 Shorts usa las 3 horas; con 1 Short, la primera. Vacío = 12:00, 17:00 y 20:00.' })}
+    <div class="f" style="grid-column:1/-1"><label>Así quedan los próximos 14 días</label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px">${days.map(({ d, idx, plan }) => `<div style="border-radius:10px;padding:7px 8px;background:${plan.videos || plan.shorts ? 'color-mix(in srgb, var(--acc) 14%, var(--panel2))' : 'var(--panel2)'}">
+        <div class="small muted">${d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}</div>
+        <div class="small" style="font-weight:600;margin-top:2px">${dayLabel(plan)}</div><div class="small dim">Día ${idx + 1}</div></div>`).join('')}</div></div>`;
+}
+function cycSave(cyc) { S.ch.publicacion.ciclo = cyc; if (!S.ch.publicacion.ciclo_inicio) { S.ch.publicacion.ciclo_inicio = todayISO(); chSet('publicacion.ciclo_inicio', S.ch.publicacion.ciclo_inicio); } chSet('publicacion.ciclo', cyc, tabConfig); }
+function cycSet(i, f, v) { const cyc = cycleOf(S.ch); cyc[i][f] = Math.max(0, Math.min(f === 'videos' ? 5 : 10, parseInt(v, 10) || 0)); cycSave(cyc); }
+function cycAdd() { const cyc = cycleOf(S.ch); cyc.push({ videos: 0, shorts: 1 }); cycSave(cyc); }
+function cycDel(i) { const cyc = cycleOf(S.ch); cyc.splice(i, 1); cycSave(cyc); }
+function cycPreset(k) { cycSave(CYCLE_PRESETS[k].map(d => ({ ...d }))); }
+
+/* plan de los próximos días en la pestaña de estadísticas (solo con ritmo en ciclo) */
+function planStrip(plan) {
+  if (!plan) return '';
+  const slot = s => s.title
+    ? `<a class="small" style="display:block;padding:4px 6px;border-radius:7px;background:var(--panel);color:inherit;text-decoration:none;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" ${s.pid ? `href="#/c/${S.cid}/videos/${encodeURIComponent(s.pid)}"` : ''} title="${esc(s.title)}"><b>${s.time}</b> ${s.kind === 'short' ? 'Short' : 'Vídeo'} · ${esc(s.title)}</a>`
+    : `<div class="small" style="padding:4px 6px;border-radius:7px;border:1px dashed var(--line2);margin-top:4px;${s.past ? 'opacity:.4' : ''}"><b>${s.time}</b> ${s.kind === 'short' ? 'Short' : 'Vídeo'} · <span class="muted">${s.past ? 'pasado' : 'libre'}</span></div>`;
+  return `<div class="row" style="margin:26px 0 12px"><h2 style="margin:0">Plan de los próximos 14 días</h2><span class="spacer"></span>
+      <span class="badge ${plan.free_videos || plan.free_shorts ? 'gold' : 'ok'}">Huecos libres: ${plan.free_videos} vídeo${plan.free_videos === 1 ? '' : 's'} y ${plan.free_shorts} Short${plan.free_shorts === 1 ? '' : 's'}</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${plan.days.map(d => `<div class="card" style="margin:0;padding:10px">
+      <div class="small" style="font-weight:600">${esc(d.label)}</div><div class="small dim">${dayLabel(d.plan)}</div>${d.slots.map(slot).join('') || '<div class="small dim" style="margin-top:4px">Sin publicaciones</div>'}</div>`).join('')}</div>
+    <p class="small dim" style="margin-top:8px">Cada hueco libre es un vídeo o Short que puedes producir ya: al terminarlo, la app lo pone en el primer hueco que le toca.</p>`;
+}
+
 function kokoroBlock(c) {
   const K = S.kokoro || {};
   if (!K.installed) return `<div class="note"><b>Kokoro no está instalado.</b> Es una voz gratis que funciona en tu ordenador, sin gastar créditos (algo menos natural que ElevenLabs). Ocupa entre 1 y 2 GB (más en Windows).
@@ -1496,65 +1893,109 @@ async function refreshIdentity() {
   const av = document.querySelector('.chead .avatar');
   if (av && S.ch.youtube?.miniatura !== before) { const t = document.createElement('div'); t.innerHTML = avatar({ nombre: S.ch.nombre, color: S.ch.color, miniatura: S.ch.youtube?.miniatura }); av.replaceWith(t.firstElementChild); }
 }
+/* estadísticas exactas: los canales conectados antes no tienen el permiso de YouTube Analytics */
+function periodTxt(D, n) {  // «desde el 1 dic» mientras la ventana de 30 días llegue más atrás que la fecha de inicio de las estadísticas
+  const from = new Date(D.desde + 'T00:00'), lim = new Date(); lim.setHours(0, 0, 0, 0); lim.setDate(lim.getDate() - 30);
+  return from > lim ? `desde el ${from.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} (${n} día${n === 1 ? '' : 's'})` : `en los últimos ${n} días`;
+}
+function anBanner(conn) {
+  const need = conn.filter(c => !c.analytics), broken = conn.filter(c => c.analytics && c.analytics_error);
+  if (!need.length && !broken.length) return '';
+  const btns = need.map(c => `<button class="btn sm" onclick="ytReconnect('${c.id}', this)">${esc(c.nombre)}</button>`).join('');
+  return `<div class="card" style="margin-top:14px;border-left:3px solid var(--warn)"><h2 style="margin:0 0 4px">Cifras exactas por día</h2>
+    ${need.length ? `<div class="small muted">Ahora la gráfica se deduce de una foto diaria, y solo existe desde que abriste la app. Con el permiso de <b>YouTube Analytics</b> trae las vistas reales de cada día (como en Studio) y rellena los últimos meses de golpe. Reconecta cada canal una vez y, en la ventana de Google, acepta también «ver informes de YouTube Analytics»:</div>
+      <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">${btns}</div>
+      <div class="small dim" style="margin-top:10px">Antes de reconectar, activa <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank">YouTube Analytics API</a> en el mismo proyecto de Google Cloud donde ya activaste la de YouTube Data (botón «Habilitar»). Se hace una sola vez para todos los canales. Los últimos 1-3 días llegan con retraso: esos se siguen deduciendo de la foto diaria.</div>` : ''}
+    ${broken.map(c => `<div class="alert" style="margin-top:10px"><b>${esc(c.nombre)}:</b> ${esc(c.analytics_error)}</div>`).join('')}</div>`;
+}
+async function ytReconnect(cid, btn) {
+  btn.disabled = true;
+  try { await api(`/api/channels/${cid}/youtube/connect?force=true`, { method: 'POST' }); } catch (e) { toast(e.message, 'err'); btn.disabled = false; return; }
+  toast('Se ha abierto el navegador: elige el canal y acepta los permisos');
+  for (let i = 0; i < 100; i++) {  // espera a que termines en Google (hasta ~5 min)
+    await new Promise(r => setTimeout(r, 3000));
+    const st = await api(`/api/channels/${cid}/youtube`).catch(() => ({}));
+    if (st.connecting) continue;
+    if (st.error) { toast(st.error, 'err'); btn.disabled = false; return; }
+    if (st.analytics) { toast('Conectado con estadísticas exactas'); await api(`/api/channels/${cid}/sync?force=true`, { method: 'POST' }).catch(() => {}); if (S.view === 'home') viewHome(true); return; }
+  }
+  btn.disabled = false;
+}
 async function viewHome(refresh) {
   const view = $('#view');
-  if (!refresh && !view._home) view.innerHTML = '<div class="home-top"><div class="skel" style="height:230px"></div><div class="skel" style="height:230px"></div></div><div class="grid cols-3" style="margin-top:14px">' + '<div class="skel" style="height:190px"></div>'.repeat(3) + '</div>';
+  if (!refresh && !view._home) view.innerHTML = '<div class="skel" style="height:270px;border-radius:24px"></div><div class="grid cols-3" style="margin-top:14px">' + '<div class="skel" style="height:190px"></div>'.repeat(3) + '</div>';
   const D = await api(`/api/dashboard${refresh ? '?refresh=true' : ''}`).catch(e => ({ error: e.message }));
   if (S.view !== 'home') return;
+  S.homeAt = Date.now();
   if (refresh) await refreshIdentity();
   if (D.error) { view.innerHTML = `<div class="alert">${esc(D.error)}</div>`; return; }
   const T = D.total, conn = D.canales.filter(c => c.conectado);
   if (!conn.length) { view.innerHTML = `<h1>Resumen general</h1><div class="card" style="margin-top:20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="margin:0 0 4px">Conecta tus canales a YouTube</h2><div class="muted small">Aquí verás las cifras de todos juntos: suscriptores, visualizaciones, vídeos y el avance hacia tu meta mensual.</div></div><button class="btn primary" onclick="go('#/c/${S.chans[0]?.id}/ajustes')">Conectar</button></div>`; return; }
   view._home = true;
   const measured = D.medido, month = measured ? T.mes : T.recientes_30d, proj = measured ? T.proyeccion : T.recientes_30d;
-  const pct = Math.min(100, month / D.meta * 100), projPct = Math.min(100, proj / D.meta * 100);
+  const pct = Math.min(100, month / D.meta * 100);
   const need = Math.round(D.meta / 30), rate = measured ? Math.round(T.mes / Math.max(1, T.dias)) : Math.round(T.recientes_30d / 30);
   const missing = Math.max(0, D.meta - month);
   const share = Math.round(D.meta / conn.length);
-  const maxV = Math.max(1, ...conn.map(c => c.vistas)), totalV = Math.max(1, T.vistas);
-  const gains = D.diario, maxG = Math.max(1, ...gains.map(g => g.vistas));
+  const totalV = Math.max(1, T.vistas);
+  const GRAF_DESDE = '2026-12-01';  // la gráfica empieza el 1 de diciembre de 2026
+  const gains = D.diario.filter(g => g.fecha >= GRAF_DESDE), maxG = Math.max(1, ...gains.map(g => g.vistas));
   const ymax = Math.max(maxG, Math.min(need, maxG * 3)), showNeed = need <= ymax;
+  const step = [1e3, 2.5e3, 5e3, 1e4, 2.5e4, 5e4, 1e5, 2.5e5, 5e5, 1e6, 2.5e6, 5e6, 1e7].find(v => v > month);
+  const milestone = Math.min(D.meta, step || D.meta);
+  const times = rate > 0 ? need / rate : 0;
+  const story = !missing ? 'Meta cumplida este mes. Puedes subir el listón en Ajustes.'
+    : times > 1.05 ? `Vas a unas ${fmtN(rate)} vistas al día; para llegar hacen falta ${fmtN(need)}, ${times >= 2 ? `unas ${fmtN(Math.round(times))} veces más` : 'un poco más'}.`
+    : times ? 'A este ritmo llegas a la meta. Mantén la frecuencia de publicación.' : 'Publica el primer vídeo del mes para empezar a medir el ritmo.';
+  const R = 94, C = 2 * Math.PI * R, arc = pct ? Math.max(2, C * pct / 100) : 0;
   const when = iso => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   const chanMonth = c => D.medido ? c.mes.vistas : c.recientes_30d;
-  const bars = gains.length >= 2
+  const bars = gains.length >= 1
     ? `<div class="chart"><div class="chart-y"><span>${fmtN(Math.round(ymax))}</span><span>${fmtN(Math.round(ymax / 2))}</span><span>0</span></div>
         <div class="chart-area">${showNeed ? `<div class="need-line" style="bottom:${need / ymax * 100}%"><span>Ritmo para la meta · ${fmtN(need)}/día</span></div>` : ''}
-        <div class="bars">${gains.map(g => `<i title="${when(g.fecha)}: ${g.vistas.toLocaleString('es')} vistas" style="height:${Math.max(2, Math.min(100, g.vistas / ymax * 100))}%"></i>`).join('')}</div>
-        <div class="chart-x"><span>${when(gains[0].fecha)}</span><span>${when(gains[gains.length - 1].fecha)}</span></div></div></div>`
-    : `<div class="chart ghost"><div class="bars">${Array.from({ length: 30 }, (_, k) => `<i style="height:${18 + 40 * Math.abs(Math.sin(k / 3.1))}%"></i>`).join('')}</div>
-        <div class="ghost-msg"><b>La gráfica empieza mañana</b><span>La app guarda una foto de tus cifras cada día que la abres. Con dos días ya dibuja el ritmo.</span></div></div>`;
+        <div class="bars">${gains.map(g => `<div class="bc"><i data-tip="${new Date(g.fecha + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })} · ${g.vistas.toLocaleString('es-ES', { useGrouping: 'always' })} vistas" style="height:${Math.max(2, Math.min(100, g.vistas / ymax * 100))}%"></i></div>`).join('')}</div>
+        <div class="chart-x"><span>${when(gains[0].fecha)}</span>${gains.length > 1 ? `<span>${when(gains[gains.length - 1].fecha)}</span>` : ''}</div></div></div>`
+    : '<div class="chart-empty"><b>La gráfica empieza mañana</b><span>La app guarda una foto de tus cifras cada día que la abres. Con dos fotos (dos días distintos) ya dibuja el primer día.</span></div>';
+  const icon = d => `<i><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></i>`;
+  const kpi = (d, label, value) => `<div class="kpi">${icon(d)}<div><span>${label}</span><b>${value}</b></div></div>`;
+  const ranking = [...conn].sort((a, b) => chanMonth(b) - chanMonth(a)), top1 = Math.max(1, ...ranking.map(chanMonth));
   view.innerHTML = `
     <div class="row" style="margin-bottom:16px"><div><div class="eyebrow">Todos tus canales · ${D.canales.length}</div><h1 style="margin-top:4px">Resumen general</h1></div><span class="spacer"></span>
       <button class="btn sm" onclick="viewHome(true)" title="Pedir las cifras otra vez a YouTube">↻ Actualizar</button></div>
     ${D.errores.length ? `<div class="alert">${D.errores.map(esc).join('<br>')}</div>` : ''}
-    <div class="home-top">
-      <div class="card goal">
-        <div class="row" style="align-items:flex-start"><div><div class="eyebrow">Meta mensual de visualizaciones</div>
-          <div class="goal-num">${fmtN(month)}<span> de <input type="text" class="goal-in" value="${D.meta.toLocaleString('es')}" onchange="saveGoal(this)" title="Pulsa para cambiar la meta"> al mes</span></div></div>
-          <span class="spacer"></span><div class="goal-pct">${pct < 10 ? pct.toFixed(1) : Math.round(pct)}<small>%</small></div></div>
-        <div class="goal-bar"><i style="width:${pct}%"></i>${projPct > pct ? `<b style="left:${projPct}%" title="Proyección a 30 días"></b>` : ''}
-          ${[25, 50, 75].map(m => `<u style="left:${m}%"></u>`).join('')}</div>
-        <div class="goal-scale"><span>0</span><span>${fmtN(D.meta / 4)}</span><span>${fmtN(D.meta / 2)}</span><span>${fmtN(D.meta * .75)}</span><span>${fmtN(D.meta)}</span></div>
-        <div class="goal-facts">
+    <section class="goal-hero">
+      <div class="goal-ring" role="img" aria-label="${pct.toFixed(1)}% de la meta mensual">
+        <svg viewBox="0 0 208 208"><circle class="track" cx="104" cy="104" r="${R}"/>${arc ? `<circle class="value" cx="104" cy="104" r="${R}" stroke-dasharray="${arc} ${C}"/>` : ''}</svg>
+        <div class="goal-mid"><b>${pct < 10 ? pct.toFixed(1).replace('.', ',') : Math.round(pct)}<small>%</small></b><span>de la meta</span></div></div>
+      <div>
+        <div class="goal-hero-label">${measured ? (T.dias === 1 ? 'Visualizaciones nuevas desde ayer' : `Visualizaciones nuevas ${periodTxt(D, T.dias)}`) + ` · en total llevas ${fmtInt(T.vistas)}` : `Visualizaciones de lo publicado ${periodTxt(D, 30)}`}</div>
+        <div class="goal-hero-num"><b>${fmtN(month)}</b><span>de ${fmtN(D.meta)} al mes</span><button class="goal-hero-edit" onclick="go('#/ajustes')">Cambiar meta</button></div>
+        <p>${story}</p>
+        <div class="goal-hero-facts">
           <div><b>${fmtN(missing)}</b><span>vistas que faltan</span></div>
-          <div><b>${fmtN(rate)}<small>/día</small></b><span>ritmo ${measured ? 'actual' : 'estimado'}</span></div>
-          <div><b>${fmtN(need)}<small>/día</small></b><span>ritmo necesario</span></div>
+          <div><b>${fmtN(rate)}<small> /día</small></b><span>ritmo ${measured ? 'actual' : 'estimado'}</span></div>
           <div><b>${fmtN(proj)}</b><span>proyección a 30 días</span></div>
+          <div><b>${fmtN(milestone)}</b><span>próximo hito · faltan ${fmtN(Math.max(0, milestone - month))}</span></div>
         </div>
-        <div class="small dim" style="margin-top:12px">${measured ? `Calculado con las vistas ganadas en los últimos ${T.dias} días.` : `Aún no hay histórico: de momento se cuentan las vistas de lo publicado en los últimos 30 días. La app guarda una foto de tus cifras cada día que la abres y desde mañana medirá el ritmo real.`}</div>
       </div>
-      <div class="kpis">
-        <div class="kpi"><span>Visualizaciones totales</span><b>${fmtN(T.vistas)}</b></div>
-        <div class="kpi"><span>Suscriptores</span><b>${fmtN(T.suscriptores)}</b></div>
-        <div class="kpi"><span>Vídeos publicados</span><b>${fmtN(T.videos)}</b></div>
-        <div class="kpi"><span>Canales conectados</span><b>${conn.length}<small>/${D.canales.length}</small></b></div>
-      </div>
+      ${measured ? (T.dias < 7 ? '<div class="goal-hero-note">Aún hay muy pocos días medidos: el ritmo y la proyección son solo orientativos hasta tener una semana.</div>' : '') : '<div class="goal-hero-note">Aún no hay histórico: la app guarda una foto de tus cifras cada día que la abres y desde mañana medirá el ritmo real.</div>'}
+    </section>
+    <div class="kpis">
+      ${kpi('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 'Visualizaciones totales', fmtN(T.vistas))}
+      ${kpi('<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6"/>', 'Suscriptores', fmtN(T.suscriptores))}
+      ${kpi('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/>', 'Vídeos publicados', fmtN(T.videos))}
+      ${kpi('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 'Canales conectados', `${conn.length}<small>/${D.canales.length}</small>`)}
     </div>
-    <div class="card" style="margin-top:14px"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Visualizaciones por día</h2><span class="spacer"></span><span class="dim small">todos los canales</span></div>${bars}</div>
+    ${anBanner(conn)}
+    <div class="home-mid">
+      <div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Visualizaciones por día</h2><span class="spacer"></span><span class="dim small">${showNeed || gains.length < 2 ? 'todos los canales' : `meta: ${fmtN(need)}/día`}</span></div>${bars}</div>
+      <div class="card"><div class="row"><h2 style="margin:0">Quién aporta</h2><span class="spacer"></span><span class="dim small">${measured ? (T.dias === 1 ? 'nuevas desde ayer' : `nuevas ${periodTxt(D, T.dias)}`) : periodTxt(D, 30)}</span></div>
+        <div class="who">${ranking.map(c => `<a href="#/c/${c.id}/stats" style="--c:${esc(c.color)}">${avatar(c)}<div style="min-width:0"><div class="who-top"><b>${esc(c.nombre)}</b><span>${fmtN(chanMonth(c))}</span></div><span class="who-bar"><u style="width:${chanMonth(c) / top1 * 100}%"></u></span></div></a>`).join('')}</div></div>
+    </div>
     <div class="row" style="margin:26px 0 12px"><h2 style="margin:0">Canales</h2><span class="spacer"></span><span class="dim small">Cada canal debería aportar unas ${fmtN(share)} vistas al mes para llegar a la meta</span></div>
     <div class="chan-grid">${D.canales.map(c => { const m = chanMonth(c); return `<a class="chan-card" href="#/c/${c.id}/stats" style="--c:${esc(c.color)}">
         <div class="row" style="flex-wrap:nowrap;gap:12px">${avatar(c)}<div style="min-width:0;flex:1"><div class="cc-name">${esc(c.nombre)}</div><div class="dim small">${c.conectado ? `${fmtN(c.videos)} vídeos públicos${c.obsoleto ? ` · <span style="color:var(--warn)" title="YouTube no respondió: son las últimas cifras buenas">cifras de las ${esc(c.actualizado)}</span>` : ''}` : 'Sin conectar'}</div></div>${c.error ? '<span class="badge err" title="' + esc(c.error) + '">Error</span>' : c.conectado ? `<div class="cc-share" title="Parte de las visualizaciones totales">${Math.round(c.vistas / totalV * 100)}%</div>` : ''}</div>
-        ${c.error ? `<div class="small muted" style="margin-top:14px">No se pudieron leer sus cifras: ${esc(c.error)} Entra en Ajustes del canal y vuelve a conectar YouTube.</div>` : c.conectado ? `<div class="cc-nums"><div><b>${fmtN(c.vistas)}</b><span>vistas</span></div><div><b>${fmtN(c.suscriptores)}</b><span>suscriptores</span></div><div><b>${fmtN(m)}</b><span>este mes${D.medido ? '' : '*'}</span></div></div>
+        ${c.error ? `<div class="small muted" style="margin-top:14px">No se pudieron leer sus cifras: ${esc(c.error)} Entra en Ajustes del canal y vuelve a conectar YouTube.</div>` : c.conectado ? `<div class="cc-nums"><div><b>${fmtN(c.vistas)}</b><span>vistas</span></div><div><b>${fmtN(c.suscriptores)}</b><span>suscriptores</span></div><div><b>${fmtN(m)}</b><span>${D.medido ? (D.total.dias === 1 ? 'desde ayer' : `en ${D.total.dias} días`) : 'este mes*'}</span></div></div>
         <div class="cc-goal"><div class="small dim" style="display:flex;justify-content:space-between"><span>Hacia su parte de la meta</span><span>${Math.min(100, Math.round(m / share * 100))}%</span></div><div class="cc-bar"><i style="width:${Math.min(100, m / share * 100)}%"></i></div></div>`
           : `<div class="small muted" style="margin-top:14px">Conéctalo en Ajustes del canal para ver sus cifras.</div>`}</a>`; }).join('')}</div>
     ${!D.medido ? '<div class="dim small" style="margin-top:8px">* Aún sin histórico en todos los canales: de momento el «mes» son las vistas de lo publicado en los últimos 30 días, igual para todos.</div>' : ''}
@@ -1564,12 +2005,6 @@ async function viewHome(refresh) {
         <div class="top-t">${esc(v.titulo)}</div>
         <div class="row small dim" style="gap:8px;margin-top:4px"><span class="dot" style="background:${esc(v.color)}"></span>${esc(v.canal)} · ${fmtN(v.likes)} ♥ · ${when(v.fecha)}</div></a>`).join('')}</div>` : '<div class="empty">Aún no hay vídeos publicados</div>'}`;
 }
-async function saveGoal(inp) {
-  const n = parseInt(inp.value.replace(/\D/g, ''), 10);
-  if (!n) return toast('Pon un número', 'err');
-  await saveSet({ meta_vistas_mes: n }); viewHome(true);
-}
-
 /* vista completa de producción: una tarjeta por vídeo en curso, de todos los canales */
 function viewActivity() {
   const L = S.act.list, view = $('#view');
@@ -1597,6 +2032,18 @@ function openActivity(cid, pid) { S.act.open = false; el_sig_reset(); go(`#/c/${
 function el_sig_reset() { const el = $('#activity'); if (el) el._sig = ''; }
 document.addEventListener('mousedown', e => { if (S.act.open && !e.target.closest('.activity')) { S.act.open = false; el_sig_reset(); drawActivity(); } });
 setInterval(pollActivity, 3000);
+
+/* ================= programado → publicado ================= */
+// Con la app abierta, al llegar la hora de una publicación se actualiza lo que se está viendo.
+setInterval(async () => {
+  if (S.off || S.view !== 'channel') return;
+  if (S.tab === 'videos') {
+    const cid = S.cid, list = await api(P('/projects')).catch(() => null);
+    const key = l => (l || []).map(p => `${p.id}:${p.publication}:${p.pending || 0}`).join();
+    if (!list || cid !== S.cid || key(list) === key(S.projects)) return;
+    S.projects = list; drawList(); if (S.pid) viewProject(false);
+  } else if (S.tab === 'stats' && [...document.querySelectorAll('.up-card[data-at]')].some(c => +c.dataset.at + 90000 < Date.now())) tabStats(false, true);
+}, 30000);
 
 /* ================= apagar y reiniciar ================= */
 async function appPower(action) {

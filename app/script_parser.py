@@ -62,6 +62,7 @@ def parse_script(text: str) -> Script:
     text = text.replace("\r\n", "\n").strip()
     # ChatGPT a veces envuelve la respuesta en un bloque de código
     text = re.sub(r"^```[a-z]*\n|\n```$", "", text)
+    text, loose = _add_missing_section(text)
     script = Script()
     current: Section | None = None
     in_description = False
@@ -135,6 +136,8 @@ def parse_script(text: str) -> Script:
     close_section()
     script.description = "\n".join(description_lines).strip()
 
+    if loose and not script.format and script.word_count <= 250:
+        script.format = "shorts"  # texto corrido y corto sin secciones: es un Short suelto
     if not script.title:
         raise ScriptError("Falta la línea TITLE: al principio del guion.")
     if not script.sections:
@@ -145,8 +148,24 @@ def parse_script(text: str) -> Script:
     return script
 
 
+def _add_missing_section(text: str) -> tuple[str, bool]:
+    """A veces el GPT se salta «## SECTION:» y pone «SCRIPT:» y el texto seguido. Si no hay ninguna sección, se crea una
+    donde empieza la narración (línea «SCRIPT:» o primera marca [VISUAL: …]), con el título del vídeo."""
+    lines = text.split("\n")
+    if any(_SECTION_RE.match(x.strip()) for x in lines):
+        return text, False
+    title = next((m.group(1).strip(" *") for x in lines if (m := re.match(r"\s*\**TITLE\**\s*:\s*(.+)", x, re.IGNORECASE))), "")
+    for i, x in enumerate(lines):
+        mark = re.match(r"\s*\**(?:SCRIPT|NARRATION|GUI[OÓ]N)\**\s*:\**\s*(.*)$", x, re.IGNORECASE)
+        if title and (mark or _CUE_RE.match(x.strip())):
+            rest = [mark.group(1)] if mark else [x]
+            return "\n".join(lines[:i] + [f"## SECTION: {title}"] + rest + lines[i + 1:]), True
+    return text, False
+
+
 def _clean_narration(text: str) -> str:
-    # Quita marcas de markdown que no deben leerse en voz alta
+    # Quita marcas de markdown que no deben leerse en voz alta (y un [END] pegado al final de una frase)
+    text = re.sub(r"\[\s*(?:END|CONTINUE)\s*\]", "", text, flags=re.IGNORECASE)
     text = re.sub(r"[*_`#>]", "", text)
     text = re.sub(r"\[(.*?)\]\(.*?\)", r"\1", text)
     text = re.sub(r"\n{3,}", "\n\n", text)

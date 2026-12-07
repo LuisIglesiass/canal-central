@@ -54,6 +54,8 @@ CATALOG: dict[str, tuple[str, int]] = {
     "Cochin Italic": (_SUP + "Cochin.ttc", 2),
     "Georgia Bold": (_SUP + "Georgia Bold.ttf", 0),
     "Georgia Italic": (_SUP + "Georgia Italic.ttf", 0),
+    "Pixel Quest": (str(Path(__file__).parent / "fuentes" / "PixelQuest.ttf"), 0),
+    "Luckiest Guy": (str(Path(__file__).parent / "fuentes" / "LuckiestGuy.ttf"), 0),  # rótulos de Lucky Stick (Apache 2.0)  # fuente de píxeles propia (pixel_art.py)
 }
 
 # alternativas si la fuente elegida no existe (otro sistema, archivo borrado...)

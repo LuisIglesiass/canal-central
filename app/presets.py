@@ -157,6 +157,78 @@ PRESETS: dict[str, dict] = {
                  "riesgo": "Es educación, no consejo financiero: sin recomendar acciones ni criptos. YouTube penaliza lo repetitivo: cada guion tiene que ser distinto."},
     },
 
+    "pixel": {
+        "label": "Pixel RPG: el dinero como una mazmorra",
+        "nicho": "personal finance and money explained as a retro pixel-art RPG adventure (inflation is the final boss, savings are your inventory, every money mistake is a dungeon level)",
+        "descripcion_canal": "retro pixel-art RPG channel about money, saving and investing",
+        "color": "#f6b634",
+        "voz": _voz(V_ROGER, 0.45),
+        "estilo": {"acento": "#f6b634", "acento_rotulos": "#f6b634", "texto": "#faf6ec", "sombra": "#0e0a16",
+                   "fuente_subtitulos": "Pixel Quest", "fuente_titulos": "Pixel Quest", "fuente_rotulo": "Pixel Quest",
+                   "fuente_lugar": "Pixel Quest", "rotulo": "moderno", "numeros": "arabigos", "ornamento": "ninguno",
+                   "etalonaje": "plano", "capa": "ninguna", "transiciones": "suaves", "grano": False, "pixel": True},
+        "montaje": {"segundos_plano": 5, "proporcion_video": 1.0, "transicion": 0.2, "calidad_crf": 20, "rotulos_capitulo": True},
+        "fuentes": {"imagenes": ["local"], "videos": ["pixel"], "filtro_moderno": False, "busqueda_relleno": "stand, coin"},
+        "publicacion": {"hashtags": "#shorts #money #personalfinance #pixelart", "categoria": "27", "dia": 3, "hora": "18:00",
+                        "miniatura_estilo": ("Style: authentic 16-bit retro pixel art, crisp hard-edged square pixels, no anti-aliasing, limited "
+                                             "palette of deep purple and midnight blue shadows with warm torch-orange and coin-gold highlights. "
+                                             "A small chibi adventurer hero in a tunic and cape inside a dark dungeon or throne room lit by wall "
+                                             "torches, dithered light glow, a huge glowing pixel object (treasure chest, gold pile, red dragon, "
+                                             "broken piggy bank) on the right. Looks like a screenshot of a classic RPG. " + _THUMB_TAIL),
+                        "miniatura_escala": "the tiny pixel hero next to a giant treasure chest or a huge red dragon"},
+        "gpt": {"duracion": "about 9-12 minutes", "palabras": "1,400-1,800", "max_chars": "11,000",
+                "secciones": "6-8 levels of 180-260 words", "plantilla": "pixel",
+                "narrador": "a warm, playful American storyteller voice, like a game narrator", "temas_ejemplo": '"why your savings lose to inflation", "the 5 money traps that keep you poor"',
+                "pautas_visuales": "",
+                "pautas_extra": ("- Use real, current numbers and say the country and the assumptions. Never recommend a specific stock, coin, "
+                                 "app or product, and never promise returns."),
+                "ideas_extra": "Think in campaigns: a series is a world (World 1: Debt Dungeon, World 2: Budget Forest, World 3: Investing Castle).",
+                "material_gratis": "pixel-art RPG scenes drawn by the app"},
+        "guia": {"rpm": "$9 – $18 (estimado)", "rpm_detalle": "Finanzas personales, 8-15 min. Estimación: varía mucho según el país de la audiencia.",
+                 "duracion": "9-12 min",
+                 "nombres": ["Gold Quest", "Coin Dungeon", "Level Up Money"],
+                 "voz": "Masculina cálida y con chispa, de narrador de videojuego (Roger, Eric) o Kokoro am_michael si no quieres gastar.",
+                 "musica": "Chiptune o 8-bit suave de fondo, bajito. Busca «8 bit», «chiptune», «retro game» en la Biblioteca de audio.",
+                 "por_que": "Finanzas personales (anunciantes que pagan bien) con una estética que destaca en el feed y engancha a un público joven. Las escenas las dibuja la app: cero coste en material.",
+                 "riesgo": "Es educación, no consejo financiero: sin recomendar acciones ni criptos. Que la metáfora del juego no tape el contenido: cada nivel enseña algo concreto."},
+    },
+
+    "lucky": {
+        "label": "Lucky Stick: supervivencia y suspense con un monigote",
+        "nicho": "animated survival and suspense stories starring Lucky, the unluckiest stick figure alive, told in first person with dark humour",
+        "descripcion_canal": "animated stick figure survival and suspense series with a recurring character",
+        "color": "#f5c542",
+        "voz": _voz(V_ROGER, 0.4),
+        "estilo": {"acento": "#f5c542", "acento_rotulos": "#f5c542", "texto": "#ffffff", "sombra": "#141a2e",
+                   "fuente_subtitulos": "Avenir Next Heavy", "fuente_titulos": "Luckiest Guy", "fuente_rotulo": "Luckiest Guy",
+                   "fuente_lugar": "Avenir Next Demi Bold", "rotulo": "moderno", "numeros": "arabigos", "ornamento": "ninguno",
+                   "etalonaje": "plano", "capa": "ninguna", "transiciones": "suaves", "grano": True, "monigotes": True,
+                   "monigote_estilo": "cine-negro", "personaje": "lucky", "ambiente": "suspense"},
+        "montaje": {"segundos_plano": 5, "proporcion_video": 1.0, "transicion": 0.25, "calidad_crf": 21, "rotulos_capitulo": False},
+        "fuentes": {"imagenes": ["local"], "videos": ["monigote"], "filtro_moderno": False, "busqueda_relleno": "stand, door"},
+        "publicacion": {"hashtags": "#shorts #animation #survival #stickman", "categoria": "24", "dia": 5, "hora": "18:00",
+                        "miniatura_estilo": ("Style: cinematic 2D animation still, flat vector with soft volume: a stick figure with a perfectly round solid black head, "
+                                             "big white oval eyes, a small white band-aid on his forehead and a mustard-yellow hoodie, looking terrified or nervously "
+                                             "grinning. Dark night scene in midnight blue (#141A2E) and teal, a flashlight beam or one warm light source, one clear "
+                                             "threat or danger (glowing eyes in the dark, a zombie silhouette, a locked door, rising water). Suspenseful but fun, never gory. " + _THUMB_TAIL),
+                        "miniatura_escala": "Lucky small in the corner, the danger huge and close"},
+        "gpt": {"duracion": "about 15-20 minutes", "palabras": "2,200-2,800", "max_chars": "17,000",
+                "secciones": "6-8 sections of 300-420 words", "plantilla": "lucky",
+                "narrador": "Lucky himself: a young, slightly anxious, funny American voice telling his own story",
+                "temas_ejemplo": '"30 days locked inside a mall", "the night shift at a hotel has 7 rules"',
+                "pautas_visuales": "",
+                "pautas_extra": "",
+                "ideas_extra": "Think in seasons: one place per arc (Mall Week, Island Month, Hotel Rules) and recurring running jokes (the band-aid, his catchphrase).",
+                "material_gratis": "stick figure scenes drawn by the app"},
+        "guia": {"rpm": "$2 – $6 (estimado)", "rpm_detalle": "Entretenimiento y animación, 15-20 min. Más bajo que finanzas, pero con mucho más volumen posible.",
+                 "duracion": "15-20 min",
+                 "nombres": ["Lucky Stick", "Bad Night Stick", "Stick vs The World"],
+                 "voz": "Masculina joven, nerviosa y con gracia (Roger, Eric, Callum) o Kokoro am_michael si no quieres gastar.",
+                 "musica": "Ambiente de suspense suave y algo de humor. Busca «suspense», «tension», «mystery» en la Biblioteca de audio.",
+                 "por_que": "Las historias de supervivencia y «reglas» con monigotes están dando millones de vistas. Un personaje fijo con humor te separa de los cientos de canales clon.",
+                 "riesgo": "Suspense, nunca gore ni sufrimiento real: YouTube no monetiza lo angustioso. Historias originales: nada de copiar películas o creepypastas."},
+    },
+
     # ---------------------------------------------------------------- nichos nuevos (ordenados por RPM)
     "jardineria": {
         "label": "Jardinería y huerto",
@@ -775,7 +847,7 @@ PRESETS: dict[str, dict] = {
 }
 
 # Orden en el selector: originales primero, después los nichos por RPM
-ORDER = ["espacio", "historia", "monigotes", "jardineria", "nostalgia", "realeza", "terror", "prepping", "paranormal", "estoicismo",
+ORDER = ["espacio", "historia", "monigotes", "pixel", "lucky", "jardineria", "nostalgia", "realeza", "terror", "prepping", "paranormal", "estoicismo",
          "psicologia", "ciencia", "viajes", "negocios", "superacion", "espiritualidad", "cristianismo", "fauna",
          "desastres", "catastrofes", "militar", "aviacion", "general"]
 

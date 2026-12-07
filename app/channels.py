@@ -93,6 +93,9 @@ BASE: dict = {
         "hora_shorts": "17:00",
         "dias_shorts": [2, 4, 6],
         "cada_dias_shorts": 1,
+        # otros idiomas: al subir, YouTube recibe título y descripción traducidos (los ve cada uno en su idioma)
+        "traducir_activo": True,
+        "traducir": ["es", "pt", "fr", "de", "hi", "id", "ja", "ko"],
     },
     "carpetas": {"proyectos": "", "exportar": ""},
     "youtube": {"canal_id": "", "titulo": "", "miniatura": "", "url": ""},

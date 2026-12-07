@@ -87,7 +87,16 @@ def _video_seed(shot) -> int:
         return 0
 
 
-def shot_clip(rc: RenderCtx, shot: Shot, seconds: float, out: Path, vertical: bool = False, seed: int = 0) -> Path:
+def card_visible_until(rc: RenderCtx, cover: bool) -> float:
+    """Segundo en que el rótulo del capítulo (o la portada) termina de desaparecer en render_section."""
+    if rc.classic:
+        return (6.8 if cover else 4.8) + 1.2
+    return (6.0 if cover else 4.5) + 1.0
+
+
+def shot_clip(rc: RenderCtx, shot: Shot, seconds: float, out: Path, vertical: bool = False, seed: int = 0,
+              quiet: float = 0.0) -> Path:
+    """`quiet`: segundos del principio en que la escena no pone rótulos propios (está el del capítulo encima)."""
     fps = rc.fps
     w, h = size_for(vertical)
     frames = max(int(round(seconds * fps)), 2)
@@ -97,7 +106,12 @@ def shot_clip(rc: RenderCtx, shot: Shot, seconds: float, out: Path, vertical: bo
         from . import monigote
         return monigote.render_clip(shot.query, frames / fps, out, (w, h), fps, accent=rc.look.accent,
                                     font_family=rc.estilo.get("fuente_titulos", ""), seed=seed, enc=enc[:-1],
-                                    look=rc.estilo.get("monigote_estilo", "cine"), video_seed=_video_seed(shot))
+                                    look=rc.estilo.get("monigote_estilo", "cine"), video_seed=_video_seed(shot),
+                                    character=rc.estilo.get("personaje", ""), ambiente=rc.estilo.get("ambiente", ""))
+    if shot.kind == "pixel":
+        from . import pixel
+        return pixel.render_clip(shot.query, frames / fps, out, (w, h), fps, seed=seed, enc=enc[:-1],
+                                 video_seed=_video_seed(shot), quiet=quiet)
     if shot.kind == "video":
         dur = probe_duration(shot.path)
         if dur > 0.5:
@@ -198,6 +212,9 @@ def _draw_tracked(d: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, fo
 
 def chapter_card(rc: RenderCtx, out: Path, number: int, title: str, vertical: bool = False, place: str = "",
                  cover: str = "") -> Path:
+    if rc.estilo.get("pixel"):  # rótulo «LEVEL n» en píxeles
+        from . import pixel
+        return pixel.chapter_card(out, number, title, size_for(vertical), cover=cover, channel=rc.ch.name, place=place)
     return (_card_classic if rc.classic else _card_modern)(rc, out, number, title, vertical, place, cover)
 
 
@@ -311,6 +328,9 @@ def _pick_transition(rc: RenderCtx, rnd: random.Random) -> str:
     return rnd.choices(names, weights=weights)[0]
 
 
+SECTION_VERSION = 4  # súbelo para que los capítulos ya montados se rehagan (p. ej. al cambiar la mezcla de efectos)
+
+
 def render_section(rc: RenderCtx, clips: list[Path], durations: list[float], out: Path, *, vertical: bool = False,
                    card: Path | None = None, stars: Path | None = None, seed: int = 0,
                    fade_in: float = 0.6, fade_out: float = 0.6, card_hold: float | None = None) -> Path:
@@ -381,7 +401,14 @@ def render_section(rc: RenderCtx, clips: list[Path], durations: list[float], out
         fin.append(f"fade=t=out:st={max(total - float(fade_out), 0):.3f}:d={float(fade_out):.2f}")
     fin.append("format=yuv420p")
     parts.append(f"{last}{','.join(fin)}[v]")
-    cmd += ["-filter_complex", ";".join(parts), "-map", "[v]", "-t", f"{total:.3f}", "-r", str(rc.fps), *rc.enc(), str(out)]
+    amap = []
+    if rc.estilo.get("pixel") and rc.estilo.get("efectos_sonido", True):  # efectos 8 bits de las escenas pixel-art
+        from . import sfx
+        gain = float(rc.ch.montaje.get("volumen_efectos", 0.25))
+        track = sfx.section_track(clips, durations, T, out.with_suffix(".sfx.wav"), gain)
+        cmd += ["-i", str(track)]
+        amap = ["-map", f"{cmd.count('-i') - 1}:a", "-c:a", "aac", "-b:a", "160k"]
+    cmd += ["-filter_complex", ";".join(parts), "-map", "[v]", *amap, "-t", f"{total:.3f}", "-r", str(rc.fps), *rc.enc(), str(out)]
     run(cmd)
     return out
 
@@ -436,6 +463,17 @@ def concat_videos(clips: list[Path], out: Path) -> Path:
     return out
 
 
+def has_audio(video: Path) -> bool:
+    """¿Trae pista de sonido? (ffmpeg -i lo dice en su salida; no depende de ffprobe)."""
+    import subprocess
+    from .media import FFMPEG
+    try:
+        r = subprocess.run([FFMPEG, "-hide_banner", "-i", str(video)], capture_output=True, text=True, timeout=30)
+    except Exception:
+        return False
+    return "Audio:" in r.stderr
+
+
 def pick_music(ch) -> Path | None:
     tracks = ch.music_tracks()
     return random.choice(tracks) if tracks else None
@@ -448,11 +486,23 @@ def mux(rc: RenderCtx, video: Path, voice: Path, out: Path, music: Path | None, 
     cmd = ["ffmpeg", "-y", "-i", str(video), "-i", str(voice)]
     idx = 2
     vol = float(rc.ch.montaje.get("volumen_musica", 0.10))
-    if music:
+    fx = rc.estilo.get("pixel") and has_audio(video)  # efectos de sonido que trae el vídeo mudo
+    # Con efectos, música y efectos se apartan solos cuando habla la voz (compresión por cadena lateral)
+    fx_vol = float(rc.ch.montaje.get("volumen_efectos_final", 0.45))
+    duck = ("[bg][v2]sidechaincompress=threshold=0.04:ratio=4:attack=10:release=400:makeup=1[bgd];"
+            "[v1][bgd]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]")
+    if music and fx:
+        cmd += ["-stream_loop", "-1", "-i", str(music.resolve())]
+        audio = (f"[1:a]asplit=2[v1][v2];[{idx}:a]volume={vol},afade=t=in:d=2,afade=t=out:st={max(total - 3, 0)}:d=3[m];"
+                 f"[0:a]volume={fx_vol}[f];[f][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[bg];{duck}")
+        idx += 1
+    elif music:
         cmd += ["-stream_loop", "-1", "-i", str(music.resolve())]
         audio = (f"[{idx}:a]volume={vol},afade=t=in:d=2,afade=t=out:st={max(total - 3, 0)}:d=3[m];"
                  f"[1:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]")
         idx += 1
+    elif fx:
+        audio = f"[1:a]asplit=2[v1][v2];[0:a]volume={fx_vol}[bg];{duck}"
     else:
         audio = "[1:a]anull[a]"
     if captions:
