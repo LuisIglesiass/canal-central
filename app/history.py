@@ -64,13 +64,23 @@ def daily_map(cid: str) -> dict[str, float]:
     if exact:
         last_exact = max(exact)
         snap = out
-        out = {d: v for d, v in snap.items() if d > last_exact}  # lo deducido solo vale después del último dato exacto
-        out.update({d: float(v) for d, v in exact.items()})
-        # los 2 últimos días Analytics aún los está procesando y puede dar menos de lo real: vale la cifra más alta
-        recent = (date.today() - timedelta(days=2)).isoformat()
-        for d in list(out):
-            if d >= recent and d in snap:
-                out[d] = max(out[d], snap[d])
+        out = {d: float(v) for d, v in exact.items()}
+        after = sorted(d for d in snap if d > last_exact)
+        if after and pts:
+            # Las fotos diarias van con retraso respecto a Analytics: el salto que una foto ve el día 6 pueden ser
+            # vistas que Analytics ya puso en los días 4-5. Para no contarlas dos veces, lo que falta después del
+            # último dato exacto es el total actual menos lo que Analytics ya ha contado.
+            first_day = min(exact)
+            covers_all = exact[first_day] == 0  # Analytics llega a antes de que el canal tuviera vistas
+            if covers_all:
+                rest = max(0.0, pts[-1][1]["v"] - sum(exact.values()))
+                weights = [snap[d] for d in after]
+                tot = sum(weights)
+                for d, w in zip(after, weights):
+                    out[d] = rest * (w / tot if tot else 1 / len(after))
+            else:  # canal más antiguo que la ventana de Analytics: se usa la diferencia entre fotos
+                for d in after:
+                    out[d] = snap[d]
     return out
 
 
