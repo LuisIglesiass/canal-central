@@ -60,6 +60,12 @@ a:hover { text-decoration-color: var(--text); }
 .chan .s { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chan .live { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-left: auto; flex: none; animation: blink 1.4s infinite; }
 @keyframes blink { 50% { opacity: .3; } }
+.unseen { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff3b30; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; flex: none; animation: unseenPop .45s var(--spring, ease-out); }
+.chan .unseen { margin-left: auto; } .chan .unseen + .live { margin-left: 6px; }
+.chan.sel > .unseen:last-child, .chan.sel > .live { margin-right: 14px; }
+.tab .unseen { margin-left: 6px; display: inline-block; vertical-align: 1px; }
+.proj .newdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; margin-right: 6px; vertical-align: 1px; }
+@keyframes unseenPop { from { transform: scale(0); } 60% { transform: scale(1.2); } }
 .rail-add { margin: 6px 0 0; }
 .rail-foot { padding: 10px 0 2px; border-top: 1px solid var(--line); display: grid; gap: 2px; margin-top: 8px; }
 .navbtn { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; border: 0; background: none; cursor: pointer; color: var(--muted); font-weight: 550; font-size: 13px; width: 100%; text-align: left; transition: background .2s, color .2s, transform .25s var(--spring); }
@@ -385,10 +391,15 @@ body:has(#activity:not([hidden])) .view { padding-top: 64px; } /* que el indicad
 .chart .bars .bc i { flex: none; width: 100%; max-width: none; }
 .chart .bars .bc:hover i { opacity: 1; filter: brightness(1.15); }
 .chart .bars .bc i { position: relative; }
-.chart .bars .bc i::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 4px; white-space: nowrap; padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 600; font-style: normal; background: var(--text); color: var(--bg, #111); box-shadow: 0 6px 20px rgba(0,0,0,.35); opacity: 0; pointer-events: none; z-index: 20; font-variant-numeric: tabular-nums; }
-.chart .bars .bc:hover i::after { opacity: 1; }
-.chart .bars .bc:first-child i::after { left: 0; transform: none; }
-.chart .bars .bc:last-child i::after { left: auto; right: 0; transform: none; }
+.chart .bars .bc .tip { position: absolute; top: 6px; left: calc(100% + 6px); min-width: 170px; padding: 8px 10px; border-radius: 10px; font-size: 12px; background: var(--text); color: var(--bg, #111); box-shadow: 0 6px 20px rgba(0,0,0,.35); opacity: 0; pointer-events: none; z-index: 20; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart .bars .bc.r .tip { left: auto; right: calc(100% + 6px); }
+.chart .bars .bc:hover { z-index: 30; }
+.chart .bars .bc:hover .tip { opacity: 1; }
+.chart .tip b { display: flex; justify-content: space-between; gap: 14px; font-weight: 700; margin-bottom: 5px; }
+.chart .tip div { display: flex; align-items: center; gap: 7px; line-height: 1.6; }
+.chart .bars .bc .tip div i { position: static; max-width: none; opacity: 1; filter: none; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c); }
+.chart .tip div span { flex: 1; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.chart .tip div u { text-decoration: none; font-weight: 600; margin-left: 10px; }
 .chart-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); height: 20px; padding-top: 4px; }
 .need-line { position: absolute; left: 0; right: 0; margin-bottom: 20px; border-top: 1px dashed var(--warn); pointer-events: none; }
 .need-line span { position: absolute; right: 0; top: -18px; font-size: 11px; color: var(--warn); background: var(--panel); padding: 0 4px; }
@@ -577,11 +588,15 @@ async function loadChans() { S.chans = await api('/api/channels'); drawRail(); }
 function drawRail() {
   $('#chans').innerHTML = S.chans.map(c => `<div class="chan ${c.id === S.cid && S.view === 'channel' ? 'sel' : ''}" style="--c:${esc(c.color)}" onclick="go('#/c/${c.id}')">
       ${avatar(c)}<div style="min-width:0"><div class="t">${esc(c.nombre)}</div><div class="s">${c.conectado ? '● ' + esc(c.youtube || 'YouTube conectado') : esc(c.nicho || 'Sin conectar a YouTube')}</div></div>
-      ${(S.running || {})[c.id] ? '<span class="live" title="Produciendo"></span>' : ''}
+      ${c.sin_ver ? `<span class="unseen" title="${c.sin_ver} vídeo${c.sin_ver > 1 ? 's' : ''} terminado${c.sin_ver > 1 ? 's' : ''} sin ver">${c.sin_ver}</span>` : ''}${(S.running || {})[c.id] ? '<span class="live" title="Produciendo"></span>' : ''}
     </div>`).join('') || '<div class="empty" style="margin:0 6px">Aún no hay canales</div>';
   const wz = wizardState(); $('#navStart').hidden = wz.done === wz.total && S.view !== 'start'; $('#navStart').classList.toggle('sel', S.view === 'start'); $('#navStartN').textContent = `${wz.done}/${wz.total}`;
   $('#navSettings').classList.toggle('sel', S.view === 'settings'); $('#navHome').classList.toggle('sel', S.view === 'home'); $('#navCal').classList.toggle('sel', S.view === 'calendar');
   const nProd = (S.act?.list || []).length; $('#navProd').hidden = !nProd && S.view !== 'activity'; $('#navProd').classList.toggle('sel', S.view === 'activity'); $('#navProdN').textContent = nProd || '';
+  const nUnseen = S.chans.reduce((a, c) => a + (c.sin_ver || 0), 0);
+  document.title = (nUnseen ? `(${nUnseen}) ` : '') + 'Canal Central';
+  const tu = $('#tabUnseen'), cu = S.chans.find(c => c.id === S.cid)?.sin_ver || 0;
+  if (tu) { tu.hidden = !cu; if (tu.textContent !== String(cu)) tu.textContent = cu; }
   const s = S.set || {};
   $('#setWarn').innerHTML = (!s.elevenlabs_key?.set || s.ffmpeg === false) ? '<span class="warnDot" title="Falta configurar algo"></span>' : '';
 }
@@ -656,7 +671,7 @@ function wizardState() {
 }
 const WIZ = [
   ['sistema', 'Comprobar la instalación', 'Que todo lo necesario está en su sitio'],
-  ['voz', 'La voz del narrador', 'ElevenLabs o la voz gratis de Kokoro'],
+  ['voz', 'La voz del narrador', 'ElevenLabs o las voces gratis de Kokoro y Piper (alemán)'],
   ['material', 'Imágenes y vídeos gratis', 'Pexels y Pixabay (opcional)'],
   ['canal', 'Crear tu primer canal', 'Nombre, tema y estilo'],
   ['youtube', 'Conectar YouTube', 'Para subir y ver estadísticas (opcional)'],
@@ -843,10 +858,33 @@ async function viewSettings() {
           <div class="cols-2 grid"><div class="f"><label>Duración máxima de los 3 Shorts del vídeo largo (s)</label><input type="number" min="15" max="179" value="${s.short_max_segundos}" onchange="saveSet({short_max_segundos:+this.value})"><span class="hint">Se cortan siempre al final de una frase. 58 = Short clásico de menos de un minuto.</span></div>
           <div class="f"><label>Duración máxima de un Short suelto (s)</label><input type="number" min="15" max="179" value="${s.solo_shorts_max_segundos}" onchange="saveSet({solo_shorts_max_segundos:+this.value})"><span class="hint">YouTube admite Shorts de hasta 3 minutos (179 s).</span></div></div>
         </div></div>
+        <div class="card"><h2>Espacio en disco</h2><div class="grid">
+          ${toggle(`<input type="checkbox" ${s.borrar_tras_subir ? 'checked' : ''} onchange="saveSet({borrar_tras_subir:this.checked})">`, 'Borrar los vídeos del ordenador al subirlos', 'Cuando un vídeo y sus Shorts ya están subidos o programados en YouTube, se borran sus vídeos y archivos de trabajo (varios GB por vídeo). Se quedan el guion, los textos, la miniatura y el enlace de YouTube.')}
+          <div id="storageInfo" class="small muted">Calculando el espacio que ocupan los vídeos…</div>
+        </div></div>
         <div class="card"><h2>Versión</h2><p class="small muted" style="margin:0">Canal Central <b>${esc(s.version || 'desarrollo')}</b>. Cuando haya una versión nueva, la app te avisa y la instalas con un clic.</p></div>
       </div>
     </div>`;
   if (s.elevenlabs_key.set) loadElInfo();
+  loadStorage();
+}
+const fmtGB = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB';
+async function loadStorage() {
+  const el = $('#storageInfo'); if (!el) return;
+  const list = await api('/api/storage').catch(() => null);
+  if (!list) { el.textContent = 'No he podido calcular el espacio.'; return; }
+  const total = list.reduce((a, c) => a + c.total, 0), free = list.reduce((a, c) => a + c.freeable, 0), n = list.reduce((a, c) => a + c.projects, 0);
+  el.innerHTML = `Los proyectos de tus canales ocupan <b style="color:var(--text)">${fmtGB(total)}</b>.`
+    + (free ? ` De eso, <b style="color:var(--text)">${fmtGB(free)}</b> son vídeos ya subidos a YouTube (${n} ${n === 1 ? 'proyecto' : 'proyectos'}).
+      <div class="row" style="margin-top:10px"><button class="btn sm primary" id="freeBtn" onclick="freeStorage(${free})">Liberar ${fmtGB(free)} ahora</button></div>` : ' No hay vídeos ya subidos que borrar.')
+    + `<div class="hint" style="margin-top:8px">${list.filter(c => c.total).map(c => `${esc(c.name)}: ${fmtGB(c.total)}`).join(' · ')}</div>`;
+}
+async function freeStorage(bytes) {
+  if (!confirm(`Se borrarán del ordenador ${fmtGB(bytes)} de vídeos que ya están subidos o programados en YouTube. En YouTube no cambia nada. ¿Seguir?`)) return;
+  const b = $('#freeBtn'); if (b) { b.disabled = true; b.textContent = 'Borrando…'; }
+  try { const r = await api('/api/storage/free', { method: 'POST' }); toast(`Liberados ${fmtGB(r.freed)}`); }
+  catch (e) { toast(e.message, 'err'); }
+  loadStorage();
 }
 async function loadElInfo() {
   const el = $('#elInfo'); if (!el) return;
@@ -879,7 +917,7 @@ function viewChannel() {
       <div style="flex:1;min-width:240px"><div class="eyebrow">${esc(c.nicho || 'Canal')}</div><h1 style="margin-top:4px">${esc(c.nombre)}</h1></div>
       <span class="ytpill ${yt.authorized ? 'on' : ''}"><i></i>${yt.authorized ? esc(c.youtube?.titulo || 'YouTube conectado') : 'YouTube sin conectar'}</span>
     </div>
-    <div class="tabs">${TABS.map(([id, l]) => `<button class="tab ${S.tab === id ? 'on' : ''}" onclick="go('#/c/${S.cid}/${id}')">${l}</button>`).join('')}</div>
+    <div class="tabs">${TABS.map(([id, l]) => `<button class="tab ${S.tab === id ? 'on' : ''}" onclick="go('#/c/${S.cid}/${id}')">${l}${id === 'videos' ? `<span class="unseen" id="tabUnseen" ${c.sin_ver ? '' : 'hidden'}>${S.chans.find(x => x.id === S.cid)?.sin_ver || ''}</span>` : ''}</button>`).join('')}</div>
     <div id="tabview"></div>`;
   ({ videos: tabVideos, cal: tabCal, stats: tabStats, yt: tabYt, gpt: tabGpt, estilo: tabStyle, ajustes: tabConfig }[S.tab] || tabVideos)();
 }
@@ -897,6 +935,8 @@ async function tabVideos() {
 async function loadList() {
   S.projects = await api(P('/projects')).catch(() => []);
   S.running = S.running || {}; S.running[S.cid] = S.projects.some(p => p.running);
+  S.projects.forEach(p => { if (_seeing.has(S.cid + '/' + p.id)) p.sin_ver = false; });
+  const cur = S.chans.find(c => c.id === S.cid); if (cur) cur.sin_ver = S.projects.filter(p => p.sin_ver).length;
   drawList(); drawRail();
 }
 function statusOf(p) {
@@ -913,7 +953,7 @@ function drawList() {
   const q = ($('#q')?.value || '').toLowerCase();
   const items = S.projects.filter(p => !q || p.title.toLowerCase().includes(q));
   const card = p => { const [k, t] = statusOf(p); return `<div class="proj ${p.id === S.pid ? 'sel' : ''} ${p.archived ? 'arch' : ''}" onclick="go('#/c/${S.cid}/videos/${p.id}')">
-      <div class="t">${p.kind === 'shorts' ? '<span class="badge" style="height:18px;margin-right:4px">Shorts</span>' : ''}${esc(p.title)}</div>
+      <div class="t">${p.sin_ver ? '<span class="newdot" title="Terminado y aún sin ver"></span>' : ''}${p.kind === 'shorts' ? '<span class="badge" style="height:18px;margin-right:4px">Shorts</span>' : ''}${esc(p.title)}</div>
       <div class="s"><span class="badge ${k}">${esc(t)}</span>${p.running ? `<div class="mini"><i style="width:${p.progress || 0}%"></i></div>` : ''}</div></div>`; };
   const active = items.filter(p => !p.archived), arch = items.filter(p => p.archived);
   const showArch = S.showArch || (q && arch.length) || arch.some(p => p.id === S.pid);
@@ -926,7 +966,7 @@ function viewNew() {
   const draft = S.draft[S.cid] || '', has = draft.trim().length > 0, c = S.ch;
   S.tts = S.tts || c.voz.proveedor;
   $('#detail').innerHTML = `
-    <div><div class="eyebrow">Nuevo vídeo</div><h1 style="margin-top:4px;font-size:24px">Pega el guion de tu GPT</h1>
+    <div><div class="eyebrow">Nuevo vídeo · ${esc(c.nombre)} ${langTag(c)}</div><h1 style="margin-top:4px;font-size:24px">Pega el guion de tu GPT <span class="muted" style="font-size:15px;font-weight:500">(en ${esc(langName(c))})</span></h1>
     <div class="sub" id="newSub">${S.mode === 'shorts' ? 'Solo Shorts: cada sección del guion se convierte en un Short vertical independiente.' : 'La app genera la voz, busca el material, monta el vídeo y prepara 3 Shorts.'}</div></div>
     <div class="howto">
       <div><b>1 · Pide el tema</b>En tu GPT «Guionista de ${esc(c.nombre)}». ¿Aún no lo tienes? Pestaña <a href="#/c/${S.cid}/gpt">GPT</a>.</div>
@@ -934,12 +974,12 @@ function viewNew() {
       <div><b>3 · Produce</b>Unos 20-30 min. Puedes seguir usando el ordenador.</div>
     </div>
     <div class="grid" style="grid-template-columns: minmax(0,1fr) 270px; align-items:start">
-      <textarea class="editor" id="script" spellcheck="false" placeholder="TITLE: …&#10;THUMBNAIL_TEXT: …&#10;TAGS: …&#10;DESCRIPTION:&#10;…&#10;&#10;## SECTION: …&#10;IMAGES: …; …; …&#10;SHORT: yes&#10;[VISUAL: …]&#10;Narración…">${esc(draft)}</textarea>
+      <textarea class="editor" id="script" spellcheck="false" placeholder="Todo en ${esc(langName(c))}: título, texto de miniatura, etiquetas, descripción y narración.&#10;&#10;TITLE: …&#10;THUMBNAIL_TEXT: …&#10;TAGS: …&#10;DESCRIPTION:&#10;…&#10;&#10;## SECTION: …&#10;IMAGES: …; …; …&#10;SHORT: yes&#10;[VISUAL: …]&#10;Narración…">${esc(draft)}</textarea>
       <div class="card" style="position:sticky; top:0">
         <h2>Formato</h2>
         <div class="seg" id="segMode">${[['long', 'Vídeo + 3 Shorts'], ['shorts', 'Solo Shorts']].map(([v, l]) => `<button data-v="${v}" class="${S.mode === v ? 'on' : ''}" onclick="setMode('${v}')">${l}</button>`).join('')}</div>
         <h2 style="margin-top:18px">Voz</h2>
-        <div class="seg" id="segTts">${[['elevenlabs', 'ElevenLabs'], ['kokoro', 'Kokoro'], ['prueba', 'Prueba']].map(([v, l]) => `<button data-v="${v}" class="${S.tts === v ? 'on' : ''}" onclick="setTts('${v}')">${l}</button>`).join('')}</div>
+        <div class="seg" id="segTts">${[['elevenlabs', 'ElevenLabs'], ['kokoro', 'Kokoro'], ['piper', 'Piper'], ['prueba', 'Prueba']].map(([v, l]) => `<button data-v="${v}" class="${S.tts === v ? 'on' : ''}" onclick="setTts('${v}')">${l}</button>`).join('')}</div>
         <p class="muted small" id="ttsHint" style="margin:10px 0 16px">${ttsHint()}</p>
         <div class="grid">
           <button class="btn block" onclick="doPreview()" ${has ? '' : 'disabled'} id="bPrev">Revisar guion</button>
@@ -958,7 +998,27 @@ function viewNew() {
   ta.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') produce(); });
   if (has) doPreview(true);
 }
-function ttsHint() { return { elevenlabs: 'Voz principal del canal. Gasta 1 crédito por carácter.', kokoro: 'Gratis y local (se instala desde Ajustes del canal). Menos natural.', prueba: 'Sin voz real: para probar el montaje sin gastar créditos.' }[S.tts] || ''; }
+function ttsHint() {
+  const h = { elevenlabs: 'Voz principal del canal. Gasta 1 crédito por carácter.', kokoro: 'Gratis y local (se instala desde Ajustes del canal). Menos natural.', piper: 'Gratis y local, con voces en alemán como Thorsten (se instala desde Ajustes del canal).', prueba: 'Sin voz real: para probar el montaje sin gastar créditos.' }[S.tts] || '';
+  const bad = voiceLangWarn(S.ch, S.tts);
+  return bad ? h + ' ⚠ ' + bad : h;
+}
+/* idioma del canal: nombre en español y aviso si la voz elegida habla otro idioma */
+const LANG_ES = { en: 'inglés', es: 'español', de: 'alemán', fr: 'francés', it: 'italiano', pt: 'portugués' };
+function langName(c) { return LANG_ES[(c && c.idioma) || 'en'] || ((S.set.idiomas || {})[c.idioma] || c.idioma); }
+function voiceLang(c, prov) {
+  const v = c.voz || {};
+  if (prov === 'kokoro') return ({ a: 'en', b: 'en', e: 'es', f: 'fr', i: 'it', p: 'pt' })[(v.kokoro_voz || 'am_michael')[0]] || 'en';
+  if (prov === 'piper') return (v.piper_voz || 'de_DE-thorsten-high').slice(0, 2);
+  return null;  // ElevenLabs multilingual habla el idioma del texto
+}
+function voiceLangWarn(c, prov) {
+  const lang = (c && c.idioma) || 'en', vl = voiceLang(c, prov);
+  if (prov === 'kokoro' && lang === 'de') return 'Kokoro no tiene voces en alemán: usa Piper (Thorsten).';
+  if (vl && vl !== lang) return `La voz elegida habla ${LANG_ES[vl] || vl} y el canal está en ${langName(c)}.`;
+  return '';
+}
+function langTag(c) { return `<span class="badge" title="Idioma del canal (Ajustes del canal)" style="margin-left:6px;font-size:10px">${esc(((c && c.idioma) || 'en').toUpperCase())}</span>`; }
 function setMode(v) {
   S.mode = v; try { localStorage.setItem('cc-mode', v); } catch (e) {}
   document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -998,11 +1058,22 @@ async function produce() {
 }
 
 /* proyecto */
+const _seeing = new Set();
+function markSeen(cid, pid) {  // al abrir un vídeo terminado se quita de la burbuja de «sin ver»
+  const k = cid + '/' + pid; if (_seeing.has(k)) return; _seeing.add(k);
+  const p = S.projects.find(x => x.id === pid); if (p) p.sin_ver = false;
+  const c = S.chans.find(x => x.id === cid); if (c && c.sin_ver) c.sin_ver--;
+  drawList(); drawRail();
+  api(`/api/channels/${cid}/projects/${encodeURIComponent(pid)}/visto`, { method: 'POST' })
+    .then(() => loadChans()).catch(() => {}).finally(() => _seeing.delete(k));
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'channel' && S.tab === 'videos' && S.pid) viewProject(false); });
 async function viewProject(full) {
   if (!S.pid || !$('#detail')) return;
   let p;
   try { p = await api(P(`/projects/${encodeURIComponent(S.pid)}`)); } catch (e) { return; }
   const live = p.running || p.uploading;
+  if (p.sin_ver && !document.hidden) markSeen(S.cid, S.pid);
   if (S.running && !!S.running[S.cid] !== !!p.running) { S.running[S.cid] = !!p.running; drawRail(); }
   const sig = `${(p.excluded || []).join(',')}|${p.running}|${p.uploading}|${p.done}|${p.error}|${!!p.exported}|${!!p.youtube}|${S.ptab}|${p.publication?.state}|${S.editCal}|${p.archived}|${p.paused}|${p.upload_error}`;
   if (!full && sig === S.lastSig) { updateProgress(p); return; }
@@ -1074,11 +1145,13 @@ function drawPTab(m, f, p) {
   const el = $('#ptab'); if (!el) return;
   if (S.ptab === 'video') {
     el.innerHTML = `<div class="grid" style="grid-template-columns: minmax(0,1fr) 280px; align-items:start">
-      <div class="player"><video id="mainVideo" controls preload="metadata" src="${f('video.mp4')}"></video></div>
+      ${p.cleaned ? `<div class="card muted">El vídeo ya está en YouTube y su archivo se borró del ordenador para ahorrar espacio.${p.youtube?.video ? ` <a href="https://youtu.be/${p.youtube.video}" target="_blank">Verlo en YouTube →</a>` : ''}</div>`
+        : `<div class="player"><video id="mainVideo" controls preload="metadata" src="${f('video.mp4')}"></video></div>`}
       <div class="card"><h2>Capítulos</h2><div class="chapters">${(m.sections || []).map(s => `<div class="chap" onclick="seek(${toSec(s.start)})"><code>${esc(s.start)}</code><span>${esc(s.title)}</span></div>`).join('')}</div></div></div>`;
   } else if (S.ptab === 'shorts') {
     el.innerHTML = `<div class="grid cols-3">${(m.shorts || []).map((s, i) => `<div class="card short" style="padding:12px">
-      <div class="player ${(p.excluded || []).includes(i + 1) ? 'off' : ''}"><video controls preload="metadata" src="${f(s.file)}"></video></div>
+      ${p.cleaned ? `<div class="small muted">Archivo borrado del ordenador tras subirlo.${p.youtube?.shorts?.[i] ? ` <a href="https://youtu.be/${p.youtube.shorts[i]}" target="_blank">Ver en YouTube →</a>` : ''}</div>`
+        : `<div class="player ${(p.excluded || []).includes(i + 1) ? 'off' : ''}"><video controls preload="metadata" src="${f(s.file)}"></video></div>`}
       ${p.youtube?.shorts?.[i] ? '<div class="small" style="margin-top:10px"><span class="badge ok">Ya subido a YouTube</span></div>'
         : `<label class="check" style="margin-top:12px"><input type="checkbox" ${(p.excluded || []).includes(i + 1) ? '' : 'checked'} onchange="setShortUpload(${i + 1}, this.checked)"> <b>Subir este Short</b></label>${(p.excluded || []).includes(i + 1) ? '<div class="small dim" style="margin-top:4px">No se subirá ni ocupará día en el calendario.</div>' : ''}`}
       <div class="field" style="margin:12px 0 0"><div class="lab">Título ${copyBtn('s-' + i, 'Título copiado')}</div><div class="val" id="s-${i}">${esc(s.title)}</div></div>
@@ -1120,8 +1193,8 @@ function drawPTab(m, f, p) {
       ${m.kind === 'shorts' ? `<div class="card">${(m.shorts || []).map((s, i) => `<div class="field"><div class="lab">Short ${i + 1}<span class="spacer"></span>${copyBtn('ps-' + i, 'Título copiado')}${copyBtn('pd-' + i, 'Descripción copiada')}</div><div class="val" id="ps-${i}">${esc(s.title)}</div><div class="val" id="pd-${i}" style="max-height:120px;margin-top:6px">${esc(s.description || '')}</div></div>`).join('')}
         <div class="field" style="margin:0"><div class="lab">Tags<span class="spacer"></span>${copyBtn('m-tags', 'Tags copiados')}</div><div class="val" id="m-tags">${esc((m.tags || []).join(', '))}</div></div></div>`
       : `<div class="card">
-        <div class="field"><div class="lab"><span>Título<span class="count">${m.title.length}/100</span></span>${copyBtn('m-title', 'Título copiado')}</div><div class="val" id="m-title">${esc(m.title)}</div></div>
-        <div class="field"><div class="lab"><span>Descripción<span class="count">${m.description.length}/5000</span></span>${copyBtn('m-desc', 'Descripción copiada')}</div><div class="val" id="m-desc" style="max-height:320px">${esc(m.description)}</div></div>
+        <div class="field"><div class="lab"><span>Título${langTag(S.ch)}<span class="count">${m.title.length}/100</span></span>${copyBtn('m-title', 'Título copiado')}</div><div class="val" id="m-title">${esc(m.title)}</div></div>
+        <div class="field"><div class="lab"><span>Descripción${langTag(S.ch)}<span class="count">${m.description.length}/5000</span></span>${copyBtn('m-desc', 'Descripción copiada')}</div><div class="val" id="m-desc" style="max-height:320px">${esc(m.description)}</div></div>
         <div class="field" style="margin:0"><div class="lab"><span>Tags</span>${copyBtn('m-tags', 'Tags copiados')}</div><div class="val" id="m-tags">${esc((m.tags || []).join(', '))}</div></div></div>`}
     </div>`;
   }
@@ -1559,7 +1632,7 @@ function deepMerge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'obj
 function chSet(path, v, after) { _pending = deepMerge(_pending, nest(path, v)); const patch = _pending; _saveCh(patch, () => { _pending = {}; after && after(); }); }
 function fieldInput(e) {
   const el = e.target, path = el.dataset.k; if (!path) return;
-  if ((path === 'voz.voice_id' || path === 'voz.kokoro_voz') && S.audio) S.audio.pause();
+  if ((path === 'voz.voice_id' || path === 'voz.kokoro_voz' || path === 'voz.piper_voz' || path === 'voz.piper_velocidad') && S.audio) S.audio.pause();
   let v = el.type === 'checkbox' ? el.checked : el.value;
   if (el.dataset.t === 'num') v = parseFloat(String(v).replace(',', '.'));
   if (el.dataset.t === 'int') v = parseInt(v, 10);
@@ -1660,19 +1733,21 @@ async function tabConfig() {
   if (!S.voices && S.set.elevenlabs_key?.set) { const r = await api('/api/elevenlabs').catch(() => ({})); S.voices = r.voices || []; }
   const V = S.voices || [];
   if (c.voz.proveedor === 'kokoro') S.kokoro = await api('/api/kokoro').catch(() => null);
+  if (c.voz.proveedor === 'piper') S.piper = await api('/api/piper').catch(() => null);
   const voiceOpts = V.map(v => [v.id, `${v.nombre}${v.info ? ' — ' + v.info : ''}`]);
   const cur = V.find(v => v.id === c.voz.voice_id);
   $('#tabview').innerHTML = `<div class="grid cols-2" style="align-items:start" id="cfgForm"><div>
     <div class="card"><h2>Canal</h2><div class="form-grid">
       ${inp('nombre', 'Nombre del canal', { hint: 'Sale en la app, en los rótulos clásicos y en los prompts de miniatura.' })}
-      ${sel('idioma', 'Idioma de los vídeos', Object.entries(S.set.idiomas || {}), { hint: 'En qué idioma escribe el GPT los guiones y qué idioma se indica a YouTube al subir.' })}
+      ${sel('idioma', 'Idioma de los vídeos', Object.entries(S.set.idiomas || {}), { hint: 'En qué idioma escribe el GPT los guiones (título, descripción y narración), qué idioma se indica a YouTube al subir y qué voces te recomienda la app. Si lo cambias, pulsa «Restaurar plantilla» en la pestaña GPT y pega las instrucciones nuevas en tu GPT.' })}
       ${inp('nicho', 'Temática del canal (en inglés)', { span: 2, hint: 'De qué trata el canal, p. ej. «space and astronomy». La usan las instrucciones del GPT: si la cambias, pulsa «Restaurar plantilla» en la pestaña GPT.' })}
       ${inp('descripcion_canal', 'Cómo describir el canal en las miniaturas (en inglés)', { span: 2, hint: 'Se usa en los prompts que la app te da para crear miniaturas en ChatGPT, p. ej. «calm space documentary channel».' })}
       <div class="f" style="grid-column:span 2"><label>Color en la app</label><div class="row"><div class="swatches">${PALETTE.map(x => `<button class="sw ${c.color === x ? 'on' : ''}" style="--s:${x}" onclick="chSet('color','${x}');S.ch.color='${x}';setCh('${x}');document.querySelectorAll('#cfgForm .sw').forEach(b=>b.classList.remove('on'));this.classList.add('on')"></button>`).join('')}</div><input type="color" data-k="color" value="${esc(c.color)}"></div></div>
     </div></div>
     <div class="card"><h2>Voz del narrador</h2><div class="grid">
-      <div class="f"><label>Servicio de voz</label><div class="seg">${[['elevenlabs', 'ElevenLabs'], ['kokoro', 'Kokoro (gratis)'], ['prueba', 'Prueba']].map(([v, l]) => `<button class="${c.voz.proveedor === v ? 'on' : ''}" onclick="chSet('voz.proveedor','${v}',tabConfig)">${l}</button>`).join('')}</div><span class="hint">La voz que se usa al producir. ElevenLabs es la más natural (de pago); Kokoro es gratis y funciona en tu ordenador; Prueba no pone voz real, sirve para probar el montaje.</span></div>
-      ${c.voz.proveedor === 'kokoro' ? kokoroBlock(c) : c.voz.proveedor === 'prueba' ? '<p class="small muted" style="margin:0">Voz de prueba: un tono suave en lugar de voz, para probar el montaje sin gastar nada.</p>' : V.length ? `<div class="f"><label>Voz de ElevenLabs</label><div class="row" style="flex-wrap:nowrap"><select data-k="voz.voice_id">${voiceOpts.map(([id, l]) => `<option value="${id}" ${id === c.voz.voice_id ? 'selected' : ''}>${esc(l)}</option>`).join('')}${cur ? '' : `<option value="${esc(c.voz.voice_id)}" selected>${esc(c.voz.voice_nombre || c.voz.voice_id)}</option>`}</select><button class="btn" id="voiceBtn" onclick="playVoice(this)" title="Escuchar o parar la voz elegida" style="min-width:40px">▶</button></div><span class="hint">Usa una voz distinta en cada canal para que no suenen iguales. Añade más voces en elevenlabs.io → Voices.</span></div>`
+      <div class="f"><label>Servicio de voz</label><div class="seg">${[['elevenlabs', 'ElevenLabs'], ['kokoro', 'Kokoro (gratis)'], ['piper', 'Piper (gratis, alemán)'], ['prueba', 'Prueba']].map(([v, l]) => `<button class="${c.voz.proveedor === v ? 'on' : ''}" onclick="chSet('voz.proveedor','${v}',tabConfig)">${l}</button>`).join('')}</div><span class="hint">La voz que se usa al producir. ElevenLabs es la más natural (de pago) y habla cualquier idioma; Kokoro es gratis (inglés, español, francés, italiano, portugués); Piper es gratis y tiene voces en alemán, como Thorsten; Prueba no pone voz real, sirve para probar el montaje.</span></div>
+      ${voiceLangWarn(c, c.voz.proveedor) ? `<div class="alert" style="margin:0">${esc(voiceLangWarn(c, c.voz.proveedor))}</div>` : ''}
+      ${c.voz.proveedor === 'kokoro' ? kokoroBlock(c) : c.voz.proveedor === 'piper' ? piperBlock(c) : c.voz.proveedor === 'prueba' ? '<p class="small muted" style="margin:0">Voz de prueba: un tono suave en lugar de voz, para probar el montaje sin gastar nada.</p>' : V.length ? `<div class="f"><label>Voz de ElevenLabs</label><div class="row" style="flex-wrap:nowrap"><select data-k="voz.voice_id">${voiceOpts.map(([id, l]) => `<option value="${id}" ${id === c.voz.voice_id ? 'selected' : ''}>${esc(l)}</option>`).join('')}${cur ? '' : `<option value="${esc(c.voz.voice_id)}" selected>${esc(c.voz.voice_nombre || c.voz.voice_id)}</option>`}</select><button class="btn" id="voiceBtn" onclick="playVoice(this)" title="Escuchar o parar la voz elegida" style="min-width:40px">▶</button></div><span class="hint">Usa una voz distinta en cada canal para que no suenen iguales. Añade más voces en elevenlabs.io → Voices.</span></div>`
         : inp('voz.voice_id', 'ID de la voz de ElevenLabs', { hint: S.set.elevenlabs_key?.set ? 'No pude cargar tus voces. Copia el ID desde elevenlabs.io → Voices.' : 'Pon tu clave de ElevenLabs en Ajustes para elegir la voz de una lista.' })}
       ${c.voz.proveedor !== 'elevenlabs' ? '' : `<div class="form-grid">
         ${sel('voz.modelo', 'Calidad de la voz (modelo de ElevenLabs)', [['eleven_multilingual_v2', 'Multilingual v2 (la más natural, recomendada)'], ['eleven_turbo_v2_5', 'Turbo v2.5 (mitad de precio)'], ['eleven_flash_v2_5', 'Flash v2.5 (mitad de precio)']], { hint: 'Los modelos Turbo y Flash gastan la mitad de créditos pero suenan algo menos expresivos.' })}
@@ -1719,7 +1794,7 @@ async function tabConfig() {
       ${sel('publicacion.zona', 'Tu zona horaria', ['Europe/Berlin', 'Europe/Madrid', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'America/Mexico_City', 'America/Bogota', 'America/Buenos_Aires', 'Asia/Tokyo', 'Australia/Sydney'])}
     </div></div>
     <div class="card"><h2>YouTube: textos</h2><div class="grid">
-      ${inp('publicacion.hashtags', 'Hashtags de los Shorts', { hint: 'Se añaden al final de la descripción de cada Short. Deja #shorts el primero.' })}
+      ${inp('publicacion.hashtags', `Hashtags de los Shorts (en ${langName(c)})`, { hint: 'Se añaden al final de la descripción de cada Short. Deja #shorts el primero.' })}
       ${sel('publicacion.categoria', 'Categoría de YouTube', [['27', 'Educación'], ['28', 'Ciencia y tecnología'], ['22', 'Gente y blogs'], ['24', 'Entretenimiento'], ['19', 'Viajes y eventos'], ['26', 'Consejos y estilo'], ['15', 'Mascotas y animales'], ['10', 'Música']], { hint: 'La categoría que se pone al subir desde la app.' })}
       ${inp('publicacion.miniatura_estilo', 'Estilo visual de las miniaturas (en inglés)', { type: 'textarea', hint: 'Se añade a los 3 prompts de miniatura que la app te prepara para pegar en ChatGPT. Describe colores, luz y ambiente.' })}
       ${inp('publicacion.miniatura_escala', 'Objeto de comparación para la miniatura B (en inglés)', { ph: 'a tiny Earth, a spacecraft…', hint: 'La miniatura B pone el tema junto a algo conocido para que impresione su tamaño.' })}
@@ -1812,6 +1887,35 @@ function kokoroBlock(c) {
     <button class="btn" onclick="playKokoro(this)" title="Escuchar o parar la voz elegida" style="min-width:40px">▶</button></div>
     <span class="hint">Elige una voz en el mismo idioma que tus vídeos. La primera muestra tarda un poco: descarga el modelo una sola vez.</span></div>`;
 }
+function piperBlock(c) {
+  const K = S.piper || {};
+  if (!K.installed) return `<div class="note"><b>Piper no está instalado.</b> Son voces gratis que funcionan en tu ordenador, sin gastar créditos, con varias en alemán: entre ellas las de <b>Thorsten-Voice</b>, entrenadas solo en alemán. Ocupa unos 100 MB, y cada voz que uses se descarga una vez (20-110 MB).
+      ${K.error ? `<div class="alert" style="margin:10px 0 0">${esc(K.error)}</div>` : ''}
+      <div style="margin-top:10px">${K.installing ? '<span class="badge gold">Instalando… puede tardar un par de minutos</span>' : '<button class="btn primary sm" onclick="installPiper(this)">Instalar Piper</button>'}</div></div>`;
+  const lang = c.idioma || 'en', groups = {};
+  K.voices.forEach(v => (groups[v.idioma] = groups[v.idioma] || []).push(v));
+  const order = Object.keys(groups).sort((a, b) => (b === lang) - (a === lang));
+  const speeds = [['0.8', 'Muy tranquila'], ['0.9', 'Tranquila'], ['1', 'Normal'], ['1.1', 'Algo más rápida']];
+  const sp = String(Number(c.voz.piper_velocidad || 1));
+  return `<div class="form-grid"><div class="f" style="grid-column:span 2"><label>Voz de Piper</label><div class="row" style="flex-wrap:nowrap"><select data-k="voz.piper_voz">${order.map(g => `<optgroup label="${esc((LANG_ES[g] || g).replace(/^./, x => x.toUpperCase()))}${g === lang ? ' (idioma del canal)' : ''}">${groups[g].map(v => `<option value="${v.id}" ${v.id === c.voz.piper_voz ? 'selected' : ''}>${esc(v.nombre)}${v.descargada ? '' : ' ↓'}</option>`).join('')}</optgroup>`).join('')}</select>
+    <button class="btn" onclick="playPiper(this)" title="Escuchar o parar la voz elegida" style="min-width:40px">▶</button></div>
+    <span class="hint">Las de Thorsten son de Thorsten-Voice. ↓ = se descarga al escucharla o al producir por primera vez (la primera muestra tarda un poco).</span></div>
+    <div class="f"><label>Velocidad</label><select data-k="voz.piper_velocidad">${speeds.map(([v, l]) => `<option value="${v}" ${v === sp ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>`;
+}
+async function installPiper(btn) {
+  btn.disabled = true;
+  await api('/api/piper/install', { method: 'POST' }).catch(e => toast(e.message, 'err'));
+  S.piper = { ...(S.piper || {}), installing: true }; tabConfig();
+  const poll = async () => { const k = await api('/api/piper').catch(() => null); if (!k) return;
+    S.piper = k; if (k.installing) return setTimeout(poll, 3000);
+    toast(k.installed ? 'Piper instalado' : 'No se pudo instalar Piper', k.installed ? 'ok' : 'err'); if (S.tab === 'ajustes') tabConfig(); };
+  setTimeout(poll, 3000);
+}
+function playPiper(btn) {
+  const id = document.querySelector('select[data-k="voz.piper_voz"]')?.value;
+  const sp = document.querySelector('select[data-k="voz.piper_velocidad"]')?.value || '1';
+  playAudio(btn, 'pi:' + id + sp, `/api/piper/preview/${encodeURIComponent(id)}?speed=${sp}`);
+}
 async function installKokoro(btn) {
   btn.disabled = true;
   await api('/api/kokoro/install', { method: 'POST' }).catch(e => toast(e.message, 'err'));
@@ -1867,6 +1971,8 @@ async function pollActivity() {
   const ids = new Set(list.map(a => a.cid + '/' + a.pid));
   S.act.list.forEach(a => { if (!ids.has(a.cid + '/' + a.pid)) {  // ha dejado de estar en marcha: terminado (o pausado)
     toast(`«${a.title}» ha terminado de producirse`); if (S.cid === a.cid && S.tab === 'videos') loadList(); } });
+  if ([...S.act.ids].some(k => !ids.has(k))) loadChans().catch(() => {});  // actualiza las burbujas de «sin ver»
+  S.act.ids = ids;
   S.act.list = list;
   if (S.view === 'activity') viewActivity();
   S.running = Object.fromEntries(S.chans.map(c => [c.id, list.some(a => a.cid === c.id)])); drawRail();
@@ -1950,10 +2056,14 @@ async function viewHome(refresh) {
   const R = 94, C = 2 * Math.PI * R, arc = pct ? Math.max(2, C * pct / 100) : 0;
   const when = iso => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   const chanMonth = c => D.medido ? c.mes.vistas : c.recientes_30d;
+  const fmtV = n => n.toLocaleString('es-ES', { useGrouping: 'always' });
+  const barTip = g => `<div class="tip"><b><span>${new Date(g.fecha + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span>${fmtV(g.vistas)} vistas</span></b>${
+    Object.entries(g.canales || {}).sort((a, b) => b[1] - a[1]).map(([cid, v]) => { const c = D.canales.find(x => x.id === cid) || { nombre: cid, color: '#888' };
+      return `<div style="--c:${esc(c.color)}"><i></i><span>${esc(c.nombre)}</span><u>${fmtV(v)}</u></div>`; }).join('')}</div>`;
   const bars = gains.length >= 1
     ? `<div class="chart"><div class="chart-y"><span>${fmtN(Math.round(ymax))}</span><span>${fmtN(Math.round(ymax / 2))}</span><span>0</span></div>
         <div class="chart-area">${showNeed ? `<div class="need-line" style="bottom:${need / ymax * 100}%"><span>Ritmo para la meta · ${fmtN(need)}/día</span></div>` : ''}
-        <div class="bars">${gains.map(g => `<div class="bc"><i data-tip="${new Date(g.fecha + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })} · ${g.vistas.toLocaleString('es-ES', { useGrouping: 'always' })} vistas" style="height:${Math.max(2, Math.min(100, g.vistas / ymax * 100))}%"></i></div>`).join('')}</div>
+        <div class="bars">${gains.map((g, i) => `<div class="bc${i >= gains.length / 2 ? ' r' : ''}"><i style="height:${Math.max(2, Math.min(100, g.vistas / ymax * 100))}%"></i>${barTip(g)}</div>`).join('')}</div>
         <div class="chart-x"><span>${when(gains[0].fecha)}</span>${gains.length > 1 ? `<span>${when(gains[gains.length - 1].fecha)}</span>` : ''}</div></div></div>`
     : '<div class="chart-empty"><b>La gráfica empieza mañana</b><span>La app guarda una foto de tus cifras cada día que la abres. Con dos fotos (dos días distintos) ya dibuja el primer día.</span></div>';
   const icon = d => `<i><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></i>`;
@@ -2140,7 +2250,8 @@ setInterval(checkUpdate, 30 * 60 * 1000);
   await route();
   setInterval(async () => {  // indicador de «produciendo» en la barra lateral
     for (const c of S.chans) { if (c.id === S.cid && S.view === 'channel') continue;
-      const list = await api(`/api/channels/${c.id}/projects`).catch(() => []); S.running = S.running || {}; S.running[c.id] = list.some(p => p.running); }
+      const list = await api(`/api/channels/${c.id}/projects`).catch(() => null); if (!list) continue;
+      S.running = S.running || {}; S.running[c.id] = list.some(p => p.running); c.sin_ver = list.filter(p => p.sin_ver).length; }
     drawRail();
   }, 15000);
 })();

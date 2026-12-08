@@ -23,6 +23,11 @@ HOW THESE EPISODES WORK (most important)
 - Original stories only: never retell a movie, game, book or creepypasta. No real brands, no real people.
 - End with Lucky safe, the final unlucky joke, and one natural line asking to subscribe to see where his luck takes him next.
 {pautas_extra}
+RETENTION
+- No line repeats an earlier idea in other words. No recaps.
+- Peak-end: the strongest moment comes near the end, then a satisfying payoff.
+- A newcomer must follow everything: explain any term or reference in a few words.
+
 VOICE AND SUBTITLES
 - Every word is read aloud and shown as a subtitle: sentences under 15 words on average, few commas, no parentheses.
 - Write numbers as spoken ("day seven", "three a.m.").
@@ -39,7 +44,7 @@ A [VISUAL: ...] line goes right BEFORE the sentence it illustrates, every 1-2 se
   pose | face | objects | threat | "TEXT" | place | dark | weather
 - pose (one): stand, think, point, shrug, cheer, shocked, sad, facepalm, walk, run, sit, jump, crouch (hiding), lie, thumbs, hands up, phone, sneak, listen, idea (finds the trick), shiver, stumble, carry, push, pocket (hands in hoodie), scan (looking around)
 - face (optional): scared, terrified, worried, nervousgrin, shocked, determined, skeptical, cry, laugh, grumpy, sleepy, smirk, happy, sad, angry
-- objects (0-2): flashlight, lantern, walkie talkie, crowbar, rope, first aid, water bottle, canned food, fuse box, rules note, keycard, key, door, phone, map, raft, campfire, flare, old photo, dead phone, banana peel, doll, footprints, warning sign
+- objects (0-2): flashlight, rope, key, door, rules note, campfire, raft, warning sign...
   Full lists of poses, faces, objects and places: knowledge file vocabulario_lucky.txt. Use only words from it.
 - threat (optional, 0-3): zombie, shadow, creature, ghost, spider, glowing eyes, mannequin, shark, bats. "2 zombie" repeats it. It appears on the other side and comes closer. glowing eyes go with "dark"; shark only on island, beach or ship; mannequin moves when he looks away; bats fly over him. About one marker in five.
 - dark (optional): pitch black, Lucky lights it with a flashlight. For blackouts and night searches.
@@ -51,8 +56,6 @@ Examples:
 [VISUAL: run | terrified | 2 zombie | mall]
 [VISUAL: crouch | scared | glowing eyes | dark | forest]
 [VISUAL: listen | worried | rules note | "RULE #4" | hallway]
-[VISUAL: scan | worried | flickering lights | hospital]
-[VISUAL: crouch | scared | storm | raft | island]
 Change the pose in every marker and match the emotion.
 {pautas_visuales}
 - Each section also has an IMAGES line with 3-4 fallback scenes separated by ";", written with commas instead of "|".

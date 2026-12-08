@@ -5,3 +5,6 @@ __pycache__/
 *.zip
 .env
 .DS_Store
+
+# carpeta temporal de pruebas
+outputs_tmp/

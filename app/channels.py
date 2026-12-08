@@ -31,7 +31,7 @@ BASE: dict = {
     "color": "#8b7cff",          # color del canal en la app
     "plantilla": "general",
     "voz": {
-        "proveedor": "elevenlabs",  # elevenlabs | kokoro | prueba
+        "proveedor": "elevenlabs",  # elevenlabs | kokoro | piper | prueba
         "voice_id": "JBFqnCBsd6RMkjVDRZzb",
         "voice_nombre": "George",
         "modelo": "eleven_multilingual_v2",
@@ -39,6 +39,8 @@ BASE: dict = {
         "similitud": 0.75,
         "kokoro_voz": "am_michael",
         "kokoro_idioma": "a",
+        "piper_voz": "de_DE-thorsten-high",   # voces gratis con alemán (Thorsten-Voice y otras)
+        "piper_velocidad": 1.0,               # 0.8 = más lenta y tranquila
     },
     "estilo": {
         "acento": "#9eccff",          # palabra que se está diciendo (Shorts) y nombres propios (vídeo largo)

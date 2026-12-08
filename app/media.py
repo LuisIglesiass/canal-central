@@ -15,6 +15,24 @@ class MediaError(RuntimeError):
     pass
 
 
+class DiskFull(MediaError):
+    """No queda espacio en el disco del ordenador."""
+
+
+def free_gb(path: Path | str) -> float:
+    """GB libres en el disco donde está esa ruta."""
+    p = Path(path)
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    return shutil.disk_usage(str(p)).free / 1e9
+
+
+def disk_full_msg(path: Path | str) -> str:
+    return (f"Disco lleno: solo quedan {free_gb(path):.1f} GB libres en el ordenador. "
+            "Libera espacio (Ajustes > Espacio en disco, o la Papelera/Descargas del Mac) y pulsa «Reanudar»: "
+            "se aprovecha todo lo ya hecho.")
+
+
 class Paused(Exception):
     """El usuario ha pausado la producción."""
 
@@ -90,6 +108,11 @@ def run(cmd: list[str], cwd: Path | None = None) -> None:
             out.unlink(missing_ok=True)
         raise Paused()
     if proc.returncode != 0:
+        out = Path(cmd[-1])
+        if out.suffix and out.exists():  # archivo a medias: se borra para no reutilizarlo roto al reanudar
+            out.unlink(missing_ok=True)
+        if "No space left on device" in (stderr or ""):
+            raise DiskFull(disk_full_msg(out.parent if out.suffix else Path.home()))
         raise MediaError(f"ffmpeg falló:\n{' '.join(cmd)}\n{(stderr or '')[-2000:]}")
 
 
@@ -144,6 +167,32 @@ def probe_duration(path: Path) -> float:
         return 0.0
     h, mi, s = m.groups()
     return int(h) * 3600 + int(mi) * 60 + float(s)
+
+
+MEDIA_EXT = {".mp4", ".mov", ".m4a", ".wav", ".mp3", ".aac"}
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def drop_broken(folder: Path) -> list[Path]:
+    """Borra los archivos de trabajo que quedaron rotos (vacíos o cortados a medias, p. ej. por disco lleno o un cierre):
+    así se vuelven a generar al reanudar en vez de hacer fallar a ffmpeg. Devuelve los borrados."""
+    gone = []
+    if not folder.is_dir():
+        return gone
+    for f in folder.rglob("*"):
+        ext = f.suffix.lower()
+        if ext not in MEDIA_EXT and ext not in IMAGE_EXT:
+            continue
+        try:
+            if not f.is_file() or f.is_symlink():
+                continue
+            broken = f.stat().st_size == 0 or (ext in MEDIA_EXT and probe_duration(f) <= 0)
+        except OSError:
+            continue
+        if broken:
+            f.unlink(missing_ok=True)
+            gone.append(f)
+    return gone
 
 
 def duration(path: Path) -> float:

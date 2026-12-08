@@ -479,6 +479,67 @@ def pick_music(ch) -> Path | None:
     return random.choice(tracks) if tracks else None
 
 
+def pick_music_sections(ch, n: int) -> list[Path | None]:
+    """Una pista por capítulo (retención: la música cambia con cada parte del relato). Baraja las pistas del canal,
+    las reparte en orden y nunca repite la misma en dos capítulos seguidos. Con una sola pista, todos usan esa."""
+    tracks = ch.music_tracks()
+    if not tracks:
+        return [None] * n
+    out: list[Path | None] = []
+    pool: list[Path] = []
+    for _ in range(n):
+        if not pool:
+            pool = random.sample(tracks, len(tracks))
+            if out and len(pool) > 1 and pool[0] == out[-1]:
+                pool.append(pool.pop(0))
+        out.append(pool.pop(0))
+    return out
+
+
+def music_bed(tracks: list[Path | None], starts: list[float], total: float, out: Path, xfade: float = 3.0) -> Path | None:
+    """Pista de música del vídeo largo: cada capítulo con su canción, empezando desde el principio de la pista,
+    con un fundido cruzado de `xfade` segundos centrado en el cambio de capítulo. Capítulos seguidos con la misma
+    pista se unen (la canción sigue sin cortarse). Devuelve None si no hay música."""
+    segs: list[list] = []  # [pista, inicio, fin]
+    for i, tr in enumerate(tracks):
+        if tr is None:
+            continue
+        a = 0.0 if i == 0 else starts[i]
+        if segs and segs[-1][0] == tr and abs(segs[-1][2] - a) < 0.01:
+            segs[-1][2] = starts[i + 1] if i + 1 < len(starts) else total
+            continue
+        segs.append([tr, a, starts[i + 1] if i + 1 < len(starts) else total])
+    if not segs:
+        return None
+    if len(segs) == 1:
+        return segs[0][0]
+    out = out.resolve()
+    cmd = ["ffmpeg", "-y"]
+    parts, labels = [], []
+    half = xfade / 2
+    for k, (tr, a, b) in enumerate(segs):
+        first, last = k == 0, k == len(segs) - 1
+        a2 = a if first else max(a - half, 0.0)
+        b2 = total if last else b + half
+        ln = max(b2 - a2, 0.5)
+        cmd += ["-stream_loop", "-1", "-i", str(Path(tr).resolve())]
+        f = [f"atrim=0:{ln:.3f}", "asetpts=PTS-STARTPTS", "aformat=sample_rates=44100:channel_layouts=stereo"]
+        if not first:
+            f.append(f"afade=t=in:d={xfade:.2f}")
+        if not last:
+            f.append(f"afade=t=out:st={max(ln - xfade, 0):.3f}:d={xfade:.2f}")
+        ms = int(round(a2 * 1000))
+        if ms:
+            f.append(f"adelay={ms}|{ms}")
+        parts.append(f"[{k}:a]{','.join(f)}[m{k}]")
+        labels.append(f"[m{k}]")
+    parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=longest:dropout_transition=0:normalize=0,"
+                 f"atrim=0:{total:.3f}[a]")
+    cmd += ["-filter_complex", ";".join(parts), "-map", "[a]", "-c:a", "pcm_s16le", "-t", f"{total:.3f}", str(out)]
+    run(cmd)
+    return out
+
+
 def mux(rc: RenderCtx, video: Path, voice: Path, out: Path, music: Path | None, total: float,
         captions: Path | None = None, caption_y: int = 0) -> Path:
     """Une vídeo, voz, música y (opcional) una pista de subtítulos PNG generada por captions.py."""

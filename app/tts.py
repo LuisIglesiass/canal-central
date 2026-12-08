@@ -1,4 +1,4 @@
-"""Generación de voz. ElevenLabs (principal), Kokoro (gratis, local) o "prueba"."""
+"""Generación de voz. ElevenLabs (principal), Kokoro y Piper (gratis, locales) o "prueba"."""
 from __future__ import annotations
 
 import base64
@@ -41,12 +41,12 @@ def synthesize(text: str, out_wav: Path, voz: dict, provider: str | None = None)
     """`voz` es el bloque «voz» del perfil del canal; `provider` permite forzar otro proveedor (p. ej. «prueba»)."""
     provider = (provider or voz.get("proveedor") or "elevenlabs").lower()
     parts: list[Path] = []
-    words: list[list] | None = []  # tiempos palabra a palabra (ElevenLabs y Kokoro), para subtítulos y cortes exactos
+    words: list[list] | None = []  # tiempos palabra a palabra (ElevenLabs, Kokoro, Piper), para subtítulos y cortes exactos
     offset = 0.0
     for i, chunk in enumerate(_chunks(text)):
         part = out_wav.with_name(f"{out_wav.stem}_p{i}.wav")
-        if provider in ("elevenlabs", "kokoro"):
-            got = _elevenlabs(chunk, part, voz) if provider == "elevenlabs" else _kokoro(chunk, part, voz)
+        if provider in ("elevenlabs", "kokoro", "piper"):
+            got = {"elevenlabs": _elevenlabs, "kokoro": _kokoro, "piper": _piper}[provider](chunk, part, voz)
             if got is None or words is None:
                 words = None
             else:
@@ -249,6 +249,150 @@ def kokoro_preview(voice: str, cache: Path) -> Path:
         import soundfile as sf
         cache.mkdir(parents=True, exist_ok=True)
         sf.write(out, _kokoro_audio(_SAMPLES.get(voice[:1], _SAMPLES["a"]), voice)[0], 24000)
+    return out
+
+
+# --- Piper: voces gratis que funcionan en el ordenador, con varias en alemán (https://github.com/OHF-Voice/piper1-gpl) --
+# Las de Thorsten son del proyecto Thorsten-Voice (https://www.thorsten-voice.de), entrenadas solo en alemán.
+# Cada voz se descarga una vez (20-110 MB) desde https://huggingface.co/rhasspy/piper-voices. «modelo:hablante»
+# elige un hablante dentro de un modelo con varios (Thorsten emocional).
+PIPER_VOICES = [
+    ("de_DE-thorsten-high", "Thorsten — alemán, narrador (Thorsten-Voice, la mejor)", "de"),
+    ("de_DE-thorsten-medium", "Thorsten — alemán, más ligera (Thorsten-Voice)", "de"),
+    ("de_DE-thorsten_emotional-medium:neutral", "Thorsten emocional — alemán, neutro (Thorsten-Voice)", "de"),
+    ("de_DE-thorsten_emotional-medium:sleepy", "Thorsten emocional — alemán, somnoliento, para dormir (Thorsten-Voice)", "de"),
+    ("de_DE-thorsten_emotional-medium:whisper", "Thorsten emocional — alemán, susurrado (Thorsten-Voice)", "de"),
+    ("de_DE-thorsten_emotional-medium:surprised", "Thorsten emocional — alemán, sorprendido (Thorsten-Voice)", "de"),
+    ("de_DE-karlsson-low", "Karlsson — alemán, masculino", "de"),
+    ("de_DE-pavoque-low", "Pavoque — alemán, masculino", "de"),
+    ("de_DE-kerstin-low", "Kerstin — alemana, femenina", "de"),
+    ("de_DE-ramona-low", "Ramona — alemana, femenina", "de"),
+    ("de_DE-eva_k-x_low", "Eva — alemana, femenina (ligera)", "de"),
+    ("es_ES-davefx-medium", "Dave — español de España, masculino", "es"),
+    ("es_ES-sharvard-medium", "Sharvard — español de España", "es"),
+    ("es_MX-ald-medium", "Ald — español de México, masculino", "es"),
+    ("en_US-ryan-high", "Ryan — inglés americano, masculino", "en"),
+    ("en_US-lessac-high", "Lessac — inglés americano, femenina", "en"),
+    ("en_GB-alan-medium", "Alan — inglés británico, masculino", "en"),
+]
+PIPER_SAMPLES = {"de": "Weit hinter den letzten Lichtern der Stadt beginnt eine stille Geschichte. Hör genau zu.",
+                 "es": _SAMPLES["e"], "en": _SAMPLES["a"]}
+_PIPER_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/{fam}/{code}/{name}/{q}/{code}-{name}-{q}{ext}"
+_PIPER: dict = {}
+_PIPER_LOCK = threading.Lock()
+
+
+def piper_installed() -> bool:
+    import importlib.util
+    return importlib.util.find_spec("piper") is not None
+
+
+def piper_dir() -> Path:
+    return settings.DATA / "voces_piper"
+
+
+def piper_lang(voice: str) -> str:
+    return voice[:2]
+
+
+def _piper_model(model: str) -> Path:
+    """Ruta del modelo .onnx; lo descarga la primera vez."""
+    m = re.match(r"^([a-z]+)_([A-Z]+)-([^-]+)-(.+)$", model)
+    if not m:
+        raise ValueError(f"Voz de Piper desconocida: {model}")
+    out = piper_dir() / f"{model}.onnx"
+    if out.exists() and out.with_suffix(".onnx.json").exists():
+        return out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fam, code, name, q = m.group(1), f"{m.group(1)}_{m.group(2)}", m.group(3), m.group(4)
+    for ext in (".onnx.json", ".onnx"):  # el .onnx al final: si existe, la descarga terminó
+        dest = piper_dir() / f"{model}{ext}"
+        tmp = dest.with_name(dest.name + ".part")
+        with requests.get(_PIPER_URL.format(fam=fam, code=code, name=name, q=q, ext=ext), stream=True, timeout=60) as r:
+            if r.status_code != 200:
+                raise RuntimeError(f"No se pudo descargar la voz {model} ({r.status_code})")
+            with open(tmp, "wb") as f:
+                for block in r.iter_content(1 << 20):
+                    f.write(block)
+        tmp.replace(dest)
+    return out
+
+
+def _piper_voice(model: str):
+    try:
+        from piper_tts import PiperVoice
+    except ImportError:
+        from piper import PiperVoice
+    if model not in _PIPER:
+        path = _piper_model(model)
+        _PIPER[model] = PiperVoice.load(str(path), config_path=str(path) + ".json")
+    return _PIPER[model]
+
+
+def _piper_audio(text: str, voice: str, speed: float = 1.0):
+    """Audio de Piper frase a frase y los tiempos de cada palabra (repartidos dentro de cada frase)."""
+    import numpy as np
+    try:
+        from piper_tts import SynthesisConfig
+    except ImportError:
+        from piper import SynthesisConfig
+    model, _, speaker = voice.partition(":")
+    with _PIPER_LOCK:
+        pv = _piper_voice(model)
+        rate = pv.config.sample_rate
+        sid = pv.config.speaker_id_map.get(speaker) if speaker else None
+        cfg = SynthesisConfig(speaker_id=sid, length_scale=1.0 / max(0.5, min(2.0, speed or 1.0)))
+        # frases: grupos de palabras del guion que terminan en . ! ? … (así los tiempos cuadran palabra a palabra)
+        sentences, buf = [], []
+        for w in text.split():
+            buf.append(w)
+            if re.search(r"[.!?…:;][\"”’)»]*$", w):
+                sentences.append(buf)
+                buf = []
+        if buf:
+            sentences.append(buf)
+        pause = np.zeros(int(rate * 0.35), dtype=np.float32)
+        audio, words, t = [], [], 0.0
+        for k, ws in enumerate(sentences):
+            parts = [c.audio_float_array for c in pv.synthesize(" ".join(ws), syn_config=cfg)]
+            a = np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
+            d = len(a) / rate
+            weights = [len(_norm(w)) + 1 for w in ws]
+            total, acc = sum(weights) or 1, 0.0
+            for w, wt in zip(ws, weights):  # reparto por longitud dentro de la frase (sin el silencio de los bordes)
+                a0 = t + 0.05 + (d - 0.1) * acc / total
+                acc += wt
+                words.append((w, round(a0, 3), round(t + 0.05 + (d - 0.1) * acc / total, 3)))
+            audio.append(a)
+            t += d
+            if k < len(sentences) - 1:
+                audio.append(pause)
+                t += len(pause) / rate
+        return (np.concatenate(audio) if audio else np.zeros(rate // 2, dtype=np.float32)), rate, words
+
+
+def _piper(text: str, out_wav: Path, voz: dict) -> list[tuple[str, float, float]] | None:
+    if not piper_installed():
+        raise RuntimeError("Piper no está instalado. Instálalo en Ajustes del canal > Voz del narrador.")
+    import soundfile as sf
+    raw = out_wav.with_name(out_wav.stem + "_raw.wav")
+    audio, rate, words = _piper_audio(text, voz.get("piper_voz") or "de_DE-thorsten-high", float(voz.get("piper_velocidad") or 1.0))
+    sf.write(raw, audio, rate)
+    to_wav(raw, out_wav)
+    raw.unlink(missing_ok=True)
+    return words
+
+
+def piper_preview(voice: str, cache: Path, speed: float = 1.0) -> Path:
+    """Muestra corta de una voz de Piper (se genera una vez y se guarda)."""
+    if voice not in {v for v, _, _ in PIPER_VOICES}:
+        raise ValueError("Voz desconocida")
+    out = cache / f"piper_{voice.replace(':', '_')}_{speed:.2f}.wav"
+    if not out.exists():
+        import soundfile as sf
+        cache.mkdir(parents=True, exist_ok=True)
+        audio, rate, _ = _piper_audio(PIPER_SAMPLES.get(piper_lang(voice), PIPER_SAMPLES["en"]), voice, speed)
+        sf.write(out, audio, rate)
     return out
 
 

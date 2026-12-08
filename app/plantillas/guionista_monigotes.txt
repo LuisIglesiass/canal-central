@@ -16,6 +16,11 @@ HOW THESE VIDEOS WORK (most important)
 - End with the answer to the opening question and one clear takeaway. One natural line asking to subscribe, at the very end only.
 - This is education and entertainment, never personal advice: no "you should buy", no specific stocks, coins or products, no guaranteed returns. Say once, naturally, that everyone's situation is different.
 {pautas_extra}
+RETENTION
+- No line repeats an earlier idea in other words. No recaps.
+- Peak-end: the strongest moment comes near the end, then a satisfying payoff.
+- A newcomer must follow everything: explain any term or reference in a few words.
+
 VOICE AND SUBTITLES
 - Every word is read aloud and shown as a subtitle: sentences under 18 words on average, few commas, no parentheses.
 - Write numbers as spoken ("ten thousand dollars", "seven percent"). No symbols or abbreviations in the narration.

@@ -31,6 +31,8 @@ DEFAULTS: dict = {
     "zoom_suave": True,
     "whisper": False,
     "guardar_temporales": False,
+    # al terminar de subir a YouTube un proyecto entero, borra sus vídeos y archivos de trabajo del ordenador
+    "borrar_tras_subir": True,
     "nasa_max_mb": 250,
     "video_max_mb": 300,
     "short_max_segundos": 58,

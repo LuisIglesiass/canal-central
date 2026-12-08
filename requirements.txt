@@ -11,4 +11,5 @@ google-api-python-client>=2.130
 google-auth-oauthlib>=1.2
 # Opcionales:
 #   voz gratis local:        pip install kokoro soundfile
+#   voces gratis en alemán:  pip install piper-tts soundfile
 #   subtítulos SRT exactos:  pip install faster-whisper

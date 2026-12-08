@@ -17,6 +17,12 @@ STORYTELLING (most important)
 - Accuracy first: verify names, numbers and dates with web search. Frame imagined scenes clearly ("imagine...") and say what is known, estimated or debated.
 - Never open with "In this video", "Welcome back", "Imagine a world". No calls to subscribe except one natural line in the final chapter. No health, financial or legal advice.
 {pautas_extra}
+RETENTION
+- Every 5-10 seconds adds something new: a fact, an image, a turn or a feeling. Cut any line that repeats an earlier idea in other words. No recaps.
+- Escalate: each chapter goes further than the last (higher stakes, bigger scale, deeper mystery).
+- Peak-end: the strongest moment comes near the end, then a satisfying payoff.
+- A newcomer must follow everything: explain any term, name or reference in a few words.
+
 VOICE AND SUBTITLES
 - Every word is read aloud and shown as a subtitle: clean sentences, average under 22 words, few commas and no parentheses.
 - Write numbers as spoken. No abbreviations or symbols.

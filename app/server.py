@@ -256,6 +256,58 @@ def kokoro_preview(voice: str):
         raise HTTPException(404, str(e))
 
 
+_piper_install: dict = {"state": None, "error": None}
+
+
+@app.get("/api/piper")
+def piper_info():
+    have = {f.name[:-5] for f in tts.piper_dir().glob("*.onnx")} if tts.piper_dir().exists() else set()
+    return {"installed": tts.piper_installed(), "installing": _piper_install["state"] == "installing",
+            "error": _piper_install["error"],
+            "voices": [{"id": k, "nombre": v, "idioma": lang, "descargada": k.split(":")[0] in have} for k, v, lang in tts.PIPER_VOICES]}
+
+
+@app.post("/api/piper/install")
+def piper_install():
+    """Instala Piper (voces gratis locales, con alemán; ~100 MB) en segundo plano."""
+    if tts.piper_installed() or _piper_install["state"] == "installing":
+        return piper_info()
+
+    def work():
+        _piper_install.update(state="installing", error=None)
+        pkgs = ["piper-tts>=1.3", "soundfile"]
+        uv = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
+        err = ""
+        for cmd in ([sys.executable, "-m", "pip", "install", "-q", *pkgs], [uv, "pip", "install", "--python", sys.executable, "-q", *pkgs]):
+            try:
+                res = subprocess.run(cmd, capture_output=True, text=True)
+            except OSError as e:
+                err = str(e)
+                continue
+            if res.returncode == 0:
+                import importlib
+                importlib.invalidate_caches()
+                _piper_install.update(state="done", error=None)
+                return
+            err = (res.stderr or res.stdout)[-400:]
+        _piper_install.update(state="error", error=err or "No se pudo instalar Piper")
+
+    threading.Thread(target=work, daemon=True).start()
+    return {**piper_info(), "installing": True}
+
+
+@app.get("/api/piper/preview/{voice}")
+def piper_preview(voice: str, speed: float = 1.0):
+    if not tts.piper_installed():
+        raise HTTPException(400, "Piper no está instalado")
+    try:
+        return FileResponse(tts.piper_preview(voice, settings.CACHE_DIR / "voces", speed), media_type="audio/wav")
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"No se pudo generar la muestra: {str(e)[:200]}")
+
+
 @app.get("/api/sounds")
 def sounds():
     return media.sounds()
@@ -282,7 +334,7 @@ def open_fonts():
 # --- canales ---------------------------------------------------------------------------------
 @app.get("/api/channels")
 def list_channels():
-    return [c.summary() for c in channels.list_channels()]
+    return [{**c.summary(), "sin_ver": pipeline.unseen_count(c)} for c in channels.list_channels()]
 
 
 @app.post("/api/channels")
@@ -778,6 +830,13 @@ def project(cid: str, pid: str):
     return pipeline.project_detail(ch, _folder(ch, pid))
 
 
+@app.post("/api/channels/{cid}/projects/{pid}/visto")
+def project_seen(cid: str, pid: str):
+    ch = _ch(cid)
+    pipeline.mark_seen(_folder(ch, pid))
+    return {"ok": True}
+
+
 @app.get("/api/channels/{cid}/projects/{pid}/script")
 def project_script(cid: str, pid: str):
     ch = _ch(cid)
@@ -924,6 +983,26 @@ def delete_project(cid: str, pid: str):
     return {"where": "papelera de la app"}
 
 
+@app.get("/api/storage")
+def storage_info():
+    """Espacio que ocupan los proyectos de cada canal y lo que se puede liberar (lo ya subido a YouTube)."""
+    return [pipeline.storage(ch) for ch in channels.list_channels()]
+
+
+@app.post("/api/storage/free")
+def storage_free():
+    """Borra los vídeos y archivos de trabajo de todos los proyectos ya subidos enteros a YouTube."""
+    freed = n = 0
+    for ch in channels.list_channels():
+        if ch.projects_dir.exists():
+            for folder in ch.projects_dir.iterdir():
+                b = pipeline.free_project(ch, folder)
+                if b:
+                    freed += b
+                    n += 1
+    return {"freed": freed, "projects": n}
+
+
 @app.get("/api/channels/{cid}/calendar")
 def calendar(cid: str):
     ch = _ch(cid)
@@ -945,6 +1024,13 @@ def upload(cid: str, pid: str, body: UploadIn):
         try:
             youtube.upload_project(ch, folder, body.privacy, body.publish_at or None, body.shorts, body.synthetic, log=job.log)
             job.log("✅ Subida terminada")
+            if settings.get("borrar_tras_subir"):
+                try:
+                    freed = pipeline.free_project(ch, folder)
+                    if freed:
+                        job.log(f"🧹 Vídeos y archivos de trabajo borrados del ordenador: {freed / 1e9:.1f} GB liberados")
+                except Exception as e:
+                    job.log(f"⚠️ No se pudieron borrar los archivos del ordenador: {e}")
         except Exception as e:
             job.log(f"❌ {youtube.quota_message(e) or f'Error al subir: {e}'}")
             job.state["upload_error"] = youtube.quota_message(e) or str(e)[:300]

@@ -113,10 +113,13 @@ def month_views(cid: str, today: date | None = None) -> dict:
 
 
 def daily_gains(cids: list[str], days: int = 45) -> list[dict]:
-    """Vistas ganadas cada día (suma de los canales)."""
+    """Vistas ganadas cada día (suma de los canales) y el desglose por canal en `canales`."""
     out: dict[str, float] = {}
+    per: dict[str, dict[str, float]] = {}
     for cid in cids:
         for d, v in daily_map(cid).items():
             out[d] = out.get(d, 0) + v
+            per.setdefault(d, {})[cid] = per.get(d, {}).get(cid, 0) + v
     start = max(date.today() - timedelta(days=days), STATS_FROM).isoformat()
-    return [{"fecha": d, "vistas": round(v)} for d, v in sorted(out.items()) if d >= start]
+    return [{"fecha": d, "vistas": round(v), "canales": {c: round(x) for c, x in per[d].items()}}
+            for d, v in sorted(out.items()) if d >= start]

@@ -118,19 +118,31 @@ def run_pipeline(cid: str, folder: Path) -> None:
     ch = channels.get(cid)  # perfil recién leído: se aplican los últimos cambios de estilo
     job = Job(folder)
     resumed = job.state.get("paused")
-    job.state.update({"running": True, "done": False, "error": None, "progress": 0, "paused": False})
+    retry = resumed or job.state.get("error")  # venía de una pausa o de un fallo: puede haber archivos a medias
+    job.state.update({"running": True, "done": False, "error": None, "progress": 0, "paused": False, "sin_ver": False})
     job.save()
     if resumed:
         job.log("▶ Reanudando: se aprovecha la voz y los planos ya hechos")
     media.clear_pause(threading.get_ident())
     try:
+        _ensure_space(ch, folder, job)
+        if retry:
+            broken = media.drop_broken(folder / "trabajo")
+            if broken:
+                job.log(f"🧹 Borrados {len(broken)} archivos a medias de la vez anterior: se vuelven a generar")
         _produce(ch, folder, job)
-        job.state.update({"done": True, "progress": 100, "step": "Listo"})
+        job.state.update({"done": True, "progress": 100, "step": "Listo", "sin_ver": True})  # burbuja hasta que se abra
         job.log("✅ Todo listo. Revisa el vídeo y súbelo.")
         media.play_sound(settings.get("sonido_fin") or "")
     except media.Paused:
         job.state["paused"] = True
         job.log("⏸ En pausa. Pulsa «Reanudar» para seguir donde lo dejaste.")
+    except media.DiskFull as e:
+        job.state["paused"] = True  # se puede reanudar en cuanto haya sitio
+        job.state["error"] = str(e)
+        job.log(f"💾 {e}")
+        if settings.get("sonido_fin"):
+            media.play_sound("Basso")
     except Exception as e:
         job.state["error"] = str(e)
         job.log(f"❌ Error: {e}")
@@ -141,6 +153,36 @@ def run_pipeline(cid: str, folder: Path) -> None:
         media.clear_pause(threading.get_ident())
         job.state["running"] = False
         job.save()
+
+
+# espacio libre mínimo para empezar (GB): un vídeo largo deja varios GB de planos y capítulos
+MIN_FREE_GB = {"long": 8.0, "shorts": 2.0}
+
+
+def _ensure_space(ch: Channel, folder: Path, job: Job) -> None:
+    """Antes de producir: si falta espacio, borra lo ya subido (si está activado) y, si aún no basta, avisa claro."""
+    try:
+        opts = json.loads((folder / "ajustes.json").read_text(encoding="utf-8"))
+        fmt = parse_script((folder / "guion.txt").read_text(encoding="utf-8")).format
+    except Exception:
+        opts, fmt = {}, ""
+    need = MIN_FREE_GB["shorts" if opts.get("mode") == "shorts" or fmt.startswith("short") else "long"]
+    if media.free_gb(folder) >= need:
+        return
+    if settings.get("borrar_tras_subir") is not False:
+        freed = 0
+        for c in channels.list_channels():
+            if c.projects_dir.exists():
+                for f in c.projects_dir.iterdir():
+                    if f.is_dir() and f != folder:
+                        try:
+                            freed += free_project(c, f)
+                        except Exception:
+                            pass
+        if freed:
+            job.log(f"🧹 Poco espacio: borrados {freed / 1e9:.1f} GB de vídeos ya subidos")
+    if media.free_gb(folder) < need:
+        raise media.DiskFull(media.disk_full_msg(folder) + f" Hacen falta al menos {need:.0f} GB para empezar.")
 
 
 def pause_all(wait: float = 8.0) -> None:
@@ -404,8 +446,13 @@ def _produce(ch: Channel, folder: Path, job: Job) -> None:
     srt = [(a, b, " ".join(w for w, _, _ in grp)) for a, b, grp in groups]
     subtitles.whisper_srt(voice_full, out / "subtitulos.srt") or subtitles.write_srt(srt, out / "subtitulos.srt")
 
-    music = render.pick_music(ch)
-    job.log(f"  Música: {music.name if music else 'ninguna (añade pistas en la carpeta de música del canal)'}")
+    music_secs = render.pick_music_sections(ch, len(script.sections))
+    used = list(dict.fromkeys(m for m in music_secs if m))
+    if used:
+        job.log(f"  Música: {len(used)} pista(s), una por capítulo: " + ", ".join(m.name for m in used))
+    else:
+        job.log("  Música: ninguna (añade pistas en la carpeta de música del canal)")
+    music = render.music_bed(music_secs, starts, total, work / "musica_capitulos.wav")
     burn = None
     W, H = render.size_for(False)
     if ch.estilo.get("subtitulos_largo", True):
@@ -445,7 +492,7 @@ def _produce(ch: Channel, folder: Path, job: Job) -> None:
         ssubs = captions.caption_track(rc.look, captions.short_entries(timing.chunks(words[i], max_words=4, max_chars=24, hold=0.3)),
                                        (1080, 1920), sdir / "subs", length)
         dest = out / "shorts" / f"short_{n}.mp4"
-        render.mux(rc, svideo, voices[i], dest, music, length, captions=ssubs)
+        render.mux(rc, svideo, voices[i], dest, music_secs[i], length, captions=ssubs)
         shorts_meta.append({"file": f"shorts/short_{n}.mp4", "title": f"{s.title} #shorts"[:100],
                             "description": f"{script.title} — full documentary on the channel.\n\n{hashtags}"})
         job.log(f"  Short {n}: {s.title} ({length:.0f}s)")
@@ -454,7 +501,7 @@ def _produce(ch: Channel, folder: Path, job: Job) -> None:
 
     # 5. Paquete de subida
     job.set_step("Paquete de subida", 95)
-    description = build_description(script, starts, finder, music)
+    description = build_description(script, starts, finder, used)
     cal = _keep_schedule(out, len(shorts_meta) + 1) or schedule.plan(ch, len(shorts_meta), exclude=folder)
     meta = {"title": script.title[:100], "description": description, "tags": script.tags,
             "duration": fmt_timestamp(total), "shorts": shorts_meta,
@@ -472,10 +519,12 @@ def _produce(ch: Channel, folder: Path, job: Job) -> None:
         shutil.rmtree(work / "subs_largo", ignore_errors=True)
 
 
-def _music_credit(music: Path | None) -> str:
-    if music and music.with_suffix(".credit.txt").exists():
-        return "Music:\n" + music.with_suffix(".credit.txt").read_text(encoding="utf-8").strip()
-    return ""
+def _music_credit(music) -> str:
+    """Créditos de la música: una pista o la lista de pistas usadas (una por capítulo)."""
+    tracks = music if isinstance(music, (list, tuple)) else [music]
+    credits = [t.with_suffix(".credit.txt").read_text(encoding="utf-8").strip()
+               for t in tracks if t and t.with_suffix(".credit.txt").exists()]
+    return "Music:\n" + "\n\n".join(dict.fromkeys(credits)) if credits else ""
 
 
 def _hashtags(tags: list[str], base: str) -> str:
@@ -549,7 +598,7 @@ def _produce_shorts(ch: Channel, rc: render.RenderCtx, folder: Path, job: Job, s
             shutil.rmtree(work / f"short_{k}", ignore_errors=True)
 
 
-def build_description(script: Script, starts: list[float], finder: ShotFinder, music: Path | None = None) -> str:
+def build_description(script: Script, starts: list[float], finder: ShotFinder, music=None) -> str:
     parts = [script.description.strip()] if script.description else []
     if len(script.sections) >= 3:
         chapters = [f"{fmt_timestamp(0 if i == 0 else st)} {s.title}" for i, (s, st) in enumerate(zip(script.sections, starts))]
@@ -657,6 +706,7 @@ def list_projects(ch: Channel) -> list[dict]:
         pub = publication(folder) or {}
         items.append({"id": folder.name, "title": title, **{k: job.state.get(k) for k in
                       ("step", "progress", "done", "error", "running", "paused")},
+                      "sin_ver": bool(job.state.get("sin_ver")),
                       "running": bool(job.state.get("running")) and is_running(ch, folder),
                       "kind": "shorts" if meta.get("kind") == "shorts" or opts.get("mode") == "shorts" else "video",
                       "uploaded": (folder / "subida" / "youtube.json").exists(),
@@ -664,6 +714,25 @@ def list_projects(ch: Channel) -> list[dict]:
                       "archived": (folder / "archivado.json").exists(),
                       "publish_at": ((meta.get("schedule") or {}).get("items") or [{}])[0].get("iso")})
     return items
+
+
+def unseen_count(ch: Channel) -> int:
+    """Vídeos terminados de producir que aún no se han abierto en la app."""
+    if not ch.projects_dir.exists():
+        return 0
+    n = 0
+    for folder in ch.projects_dir.iterdir():
+        st = _read_json(folder / "estado.json") if folder.is_dir() else None
+        if st and st.get("sin_ver") and st.get("done"):
+            n += 1
+    return n
+
+
+def mark_seen(folder: Path) -> None:
+    job = Job(folder)
+    if job.state.get("sin_ver"):
+        job.state["sin_ver"] = False
+        job.save()
 
 
 def project_detail(ch: Channel, folder: Path) -> dict:
@@ -683,7 +752,8 @@ def project_detail(ch: Channel, folder: Path) -> dict:
             "exported": exported.get("path") if exported else None,
             "excluded": sorted(schedule.excluded_shorts(folder)),
             "publication": publication(folder),
-            "archived": (folder / "archivado.json").exists()}
+            "archived": (folder / "archivado.json").exists(),
+            "cleaned": _read_json(folder / "limpiado.json")}
 
 
 def preview(script_text: str) -> dict:
@@ -969,3 +1039,99 @@ def channel_counts(ch: Channel) -> dict:
     return {"total": len(items), "producing": sum(1 for p in items if p["running"]), **piece_counts(ch),
             "upcoming": upcoming(ch),
             "plan": schedule.cycle_preview(ch) if ch.pub.get("modo") == "ciclo" else None}
+
+
+# --- liberar espacio: lo ya subido a YouTube no necesita quedarse en el ordenador -------------------------------
+def fully_uploaded(folder: Path) -> bool:
+    """Todo lo que iba a publicarse ya está en YouTube (o lo marcaste a mano como programado/publicado)."""
+    hand = _read_json(folder / "subida" / "publicacion.json") or {}
+    if hand.get("state") in ("scheduled", "published"):
+        return True
+    yt = _read_json(folder / "subida" / "youtube.json")
+    meta = _read_json(folder / "subida" / "metadatos.json")
+    if not yt or not meta:
+        return False
+    if meta.get("kind") != "shorts" and not yt.get("video"):
+        return False
+    up = list(yt.get("shorts") or [])
+    skip = schedule.excluded_shorts(folder)
+    return all(n in skip or (n - 1 < len(up) and up[n - 1]) for n in range(1, len(meta.get("shorts") or []) + 1))
+
+
+def _heavy(folder: Path) -> list[Path]:
+    """Lo que se puede borrar tras subir: la carpeta de trabajo y los vídeos de subida (guion, textos y miniatura se quedan)."""
+    out = folder / "subida"
+    files = [p for p in (out / "video.mp4",) if p.exists()]
+    if (out / "shorts").is_dir():
+        files += sorted((out / "shorts").glob("*.mp4"))
+    if (folder / "trabajo").is_dir():
+        files.append(folder / "trabajo")
+    return files
+
+
+def _bytes(p: Path) -> int:
+    if p.is_file():
+        return p.stat().st_size
+    total = 0
+    for f in p.rglob("*"):
+        try:
+            if f.is_file() and not f.is_symlink():
+                total += f.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def freeable(ch: Channel, folder: Path) -> int:
+    if not folder.is_dir() or is_running(ch, folder) or Job(folder).state.get("uploading") or not fully_uploaded(folder):
+        return 0
+    return sum(_bytes(p) for p in _heavy(folder))
+
+
+def _keep_thumbs(ch: Channel, folder: Path) -> None:
+    """Guarda un fotograma de cada pieza antes de borrar los vídeos: el calendario sigue teniendo imagen
+    (los vídeos programados son privados y YouTube no da su miniatura)."""
+    out = folder / "subida"
+    meta = _read_json(out / "metadatos.json") or {}
+    pieces = [(0, out / "video.mp4")] + [(n, out / s["file"]) for n, s in enumerate(meta.get("shorts") or [], 1) if s.get("file")]
+    for n, src in pieces:
+        dest = settings.CACHE_DIR / "miniaturas" / ch.id / f"{folder.name}_{n}.jpg"
+        if dest.exists() or not src.exists():
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            media.run(["ffmpeg", "-y", "-ss", "4", "-i", str(src), "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", str(dest)])
+        except Exception:
+            pass
+
+
+def free_project(ch: Channel, folder: Path) -> int:
+    """Borra del ordenador los vídeos y archivos de trabajo de un proyecto ya subido entero. Devuelve los bytes liberados."""
+    size = freeable(ch, folder)
+    if not size:
+        return 0
+    _keep_thumbs(ch, folder)
+    for p in _heavy(folder):
+        if p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            p.unlink(missing_ok=True)
+    prev = _read_json(folder / "limpiado.json") or {}
+    (folder / "limpiado.json").write_text(json.dumps({"when": datetime.now().astimezone().isoformat(timespec="seconds"),
+                                                      "bytes": int(prev.get("bytes", 0)) + size}), encoding="utf-8")
+    return size
+
+
+def storage(ch: Channel) -> dict:
+    """Cuánto ocupan los proyectos del canal y cuánto se puede liberar (lo ya subido)."""
+    total = free = n = 0
+    if ch.projects_dir.exists():
+        for folder in ch.projects_dir.iterdir():
+            if not folder.is_dir():
+                continue
+            total += _bytes(folder)
+            b = freeable(ch, folder)
+            if b:
+                free += b
+                n += 1
+    return {"cid": ch.id, "name": ch.name, "total": total, "freeable": free, "projects": n}
