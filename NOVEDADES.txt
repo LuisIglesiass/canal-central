@@ -1,1 +1,1 @@
-Fix unstable channel stats
+Dashboard overview fixes

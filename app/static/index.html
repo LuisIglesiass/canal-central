@@ -500,6 +500,7 @@ a.cal-chip:hover { transform: translateX(2px); }
 .gcal-tag { display: inline-block; padding: 0 4px; border-radius: 4px; font-size: 9.5px; font-weight: 800; line-height: 15px; color: #141414; vertical-align: 1px; margin-left: 2px; }
 .gcal-st { display: inline-block; width: 7px; height: 7px; border-radius: 50%; vertical-align: 1px; margin-left: 1px; }
 @media (max-width: 900px) { .cal-grid { grid-template-columns: 1fr; } .cal-h, .cal-day.out { display: none; } .cal-day { min-height: 0; } }
+.kpi .kpi-sub{display:block;font-style:normal;font-size:12px;color:var(--muted,#9a9aa5);margin-top:2px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -2000,6 +2001,7 @@ async function refreshIdentity() {
   if (av && S.ch.youtube?.miniatura !== before) { const t = document.createElement('div'); t.innerHTML = avatar({ nombre: S.ch.nombre, color: S.ch.color, miniatura: S.ch.youtube?.miniatura }); av.replaceWith(t.firstElementChild); }
 }
 /* estadísticas exactas: los canales conectados antes no tienen el permiso de YouTube Analytics */
+const allInPeriod = (mes, total) => total > 0 && mes >= total - Math.max(5, total * 0.01);  // todas las vistas caen en el periodo: el canal es más nuevo que la ventana
 function periodTxt(D, n) {  // «desde el 1 dic» mientras la ventana de 30 días llegue más atrás que la fecha de inicio de las estadísticas
   const from = new Date(D.desde + 'T00:00'), lim = new Date(); lim.setHours(0, 0, 0, 0); lim.setDate(lim.getDate() - 30);
   return from > lim ? `desde el ${from.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} (${n} día${n === 1 ? '' : 's'})` : `en los últimos ${n} días`;
@@ -2067,7 +2069,7 @@ async function viewHome(refresh) {
         <div class="chart-x"><span>${when(gains[0].fecha)}</span>${gains.length > 1 ? `<span>${when(gains[gains.length - 1].fecha)}</span>` : ''}</div></div></div>`
     : '<div class="chart-empty"><b>La gráfica empieza mañana</b><span>La app guarda una foto de tus cifras cada día que la abres. Con dos fotos (dos días distintos) ya dibuja el primer día.</span></div>';
   const icon = d => `<i><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></i>`;
-  const kpi = (d, label, value) => `<div class="kpi">${icon(d)}<div><span>${label}</span><b>${value}</b></div></div>`;
+  const kpi = (d, label, value, sub = '') => `<div class="kpi">${icon(d)}<div><span>${label}</span><b>${value}</b>${sub ? `<em class="kpi-sub">${sub}</em>` : ''}</div></div>`;
   const ranking = [...conn].sort((a, b) => chanMonth(b) - chanMonth(a)), top1 = Math.max(1, ...ranking.map(chanMonth));
   view.innerHTML = `
     <div class="row" style="margin-bottom:16px"><div><div class="eyebrow">Todos tus canales · ${D.canales.length}</div><h1 style="margin-top:4px">Resumen general</h1></div><span class="spacer"></span>
@@ -2078,7 +2080,7 @@ async function viewHome(refresh) {
         <svg viewBox="0 0 208 208"><circle class="track" cx="104" cy="104" r="${R}"/>${arc ? `<circle class="value" cx="104" cy="104" r="${R}" stroke-dasharray="${arc} ${C}"/>` : ''}</svg>
         <div class="goal-mid"><b>${pct < 10 ? pct.toFixed(1).replace('.', ',') : Math.round(pct)}<small>%</small></b><span>de la meta</span></div></div>
       <div>
-        <div class="goal-hero-label">${measured ? (T.dias === 1 ? 'Visualizaciones nuevas desde ayer' : `Visualizaciones nuevas ${periodTxt(D, T.dias)}`) + ` · en total llevas ${fmtInt(T.vistas)}` : `Visualizaciones de lo publicado ${periodTxt(D, 30)}`}</div>
+        <div class="goal-hero-label">${measured && allInPeriod(T.mes, T.vistas) ? `Visualizaciones desde que empezaste (${T.dias} día${T.dias === 1 ? '' : 's'})` : measured ? (T.dias === 1 ? 'Visualizaciones nuevas desde ayer' : `Visualizaciones nuevas ${periodTxt(D, T.dias)}`) + ` · en total llevas ${fmtInt(T.vistas)}` : `Visualizaciones de lo publicado ${periodTxt(D, 30)}`}</div>
         <div class="goal-hero-num"><b>${fmtN(month)}</b><span>de ${fmtN(D.meta)} al mes</span><button class="goal-hero-edit" onclick="go('#/ajustes')">Cambiar meta</button></div>
         <p>${story}</p>
         <div class="goal-hero-facts">
@@ -2091,7 +2093,7 @@ async function viewHome(refresh) {
       ${measured ? (T.dias < 7 ? '<div class="goal-hero-note">Aún hay muy pocos días medidos: el ritmo y la proyección son solo orientativos hasta tener una semana.</div>' : '') : '<div class="goal-hero-note">Aún no hay histórico: la app guarda una foto de tus cifras cada día que la abres y desde mañana medirá el ritmo real.</div>'}
     </section>
     <div class="kpis">
-      ${kpi('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 'Visualizaciones totales', fmtN(T.vistas))}
+      ${kpi('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 'Visualizaciones totales', fmtN(T.vistas), fmtInt(T.vistas) + ' exactas')}
       ${kpi('<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M18 15a6 6 0 0 1 4 6"/>', 'Suscriptores', fmtN(T.suscriptores))}
       ${kpi('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/>', 'Vídeos publicados', fmtN(T.videos))}
       ${kpi('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>', 'Canales conectados', `${conn.length}<small>/${D.canales.length}</small>`)}
@@ -2099,13 +2101,13 @@ async function viewHome(refresh) {
     ${anBanner(conn)}
     <div class="home-mid">
       <div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Visualizaciones por día</h2><span class="spacer"></span><span class="dim small">${showNeed || gains.length < 2 ? 'todos los canales' : `meta: ${fmtN(need)}/día`}</span></div>${bars}</div>
-      <div class="card"><div class="row"><h2 style="margin:0">Quién aporta</h2><span class="spacer"></span><span class="dim small">${measured ? (T.dias === 1 ? 'nuevas desde ayer' : `nuevas ${periodTxt(D, T.dias)}`) : periodTxt(D, 30)}</span></div>
-        <div class="who">${ranking.map(c => `<a href="#/c/${c.id}/stats" style="--c:${esc(c.color)}">${avatar(c)}<div style="min-width:0"><div class="who-top"><b>${esc(c.nombre)}</b><span>${fmtN(chanMonth(c))}</span></div><span class="who-bar"><u style="width:${chanMonth(c) / top1 * 100}%"></u></span></div></a>`).join('')}</div></div>
+      <div class="card"><div class="row"><h2 style="margin:0">Quién aporta</h2><span class="spacer"></span><span class="dim small">${measured && allInPeriod(T.mes, T.vistas) ? 'desde que empezaste' : measured ? (T.dias === 1 ? 'nuevas desde ayer' : `nuevas ${periodTxt(D, T.dias)}`) : periodTxt(D, 30)}</span></div>
+        <div class="who">${ranking.map(c => `<a href="#/c/${c.id}/stats" style="--c:${esc(c.color)}">${avatar(c)}<div style="min-width:0"><div class="who-top"><b>${esc(c.nombre)}</b><span>${fmtInt(chanMonth(c))}</span></div><span class="who-bar"><u style="width:${chanMonth(c) / top1 * 100}%"></u></span></div></a>`).join('')}</div></div>
     </div>
     <div class="row" style="margin:26px 0 12px"><h2 style="margin:0">Canales</h2><span class="spacer"></span><span class="dim small">Cada canal debería aportar unas ${fmtN(share)} vistas al mes para llegar a la meta</span></div>
     <div class="chan-grid">${D.canales.map(c => { const m = chanMonth(c); return `<a class="chan-card" href="#/c/${c.id}/stats" style="--c:${esc(c.color)}">
         <div class="row" style="flex-wrap:nowrap;gap:12px">${avatar(c)}<div style="min-width:0;flex:1"><div class="cc-name">${esc(c.nombre)}</div><div class="dim small">${c.conectado ? `${fmtN(c.videos)} vídeos públicos${c.obsoleto ? ` · <span style="color:var(--warn)" title="YouTube no respondió: son las últimas cifras buenas">cifras de las ${esc(c.actualizado)}</span>` : ''}` : 'Sin conectar'}</div></div>${c.error ? '<span class="badge err" title="' + esc(c.error) + '">Error</span>' : c.conectado ? `<div class="cc-share" title="Parte de las visualizaciones totales">${Math.round(c.vistas / totalV * 100)}%</div>` : ''}</div>
-        ${c.error ? `<div class="small muted" style="margin-top:14px">No se pudieron leer sus cifras: ${esc(c.error)} Entra en Ajustes del canal y vuelve a conectar YouTube.</div>` : c.conectado ? `<div class="cc-nums"><div><b>${fmtN(c.vistas)}</b><span>vistas</span></div><div><b>${fmtN(c.suscriptores)}</b><span>suscriptores</span></div><div><b>${fmtN(m)}</b><span>${D.medido ? (D.total.dias === 1 ? 'desde ayer' : `en ${D.total.dias} días`) : 'este mes*'}</span></div></div>
+        ${c.error ? `<div class="small muted" style="margin-top:14px">No se pudieron leer sus cifras: ${esc(c.error)} Entra en Ajustes del canal y vuelve a conectar YouTube.</div>` : c.conectado ? `<div class="cc-nums"><div><b>${fmtN(c.vistas)}</b><span>vistas</span></div><div><b>${fmtN(c.suscriptores)}</b><span>suscriptores</span></div>${D.medido && allInPeriod(m, c.vistas) ? `<div><b>${fmtN(Math.round(m / Math.max(1, D.total.dias)))}</b><span>al día</span></div>` : `<div><b>${fmtN(m)}</b><span>${D.medido ? (D.total.dias === 1 ? 'desde ayer' : `en ${D.total.dias} días`) : 'este mes*'}</span></div>`}</div>
         <div class="cc-goal"><div class="small dim" style="display:flex;justify-content:space-between"><span>Hacia su parte de la meta</span><span>${Math.min(100, Math.round(m / share * 100))}%</span></div><div class="cc-bar"><i style="width:${Math.min(100, m / share * 100)}%"></i></div></div>`
           : `<div class="small muted" style="margin-top:14px">Conéctalo en Ajustes del canal para ver sus cifras.</div>`}</a>`; }).join('')}</div>
     ${!D.medido ? '<div class="dim small" style="margin-top:8px">* Aún sin histórico en todos los canales: de momento el «mes» son las vistas de lo publicado en los últimos 30 días, igual para todos.</div>' : ''}
