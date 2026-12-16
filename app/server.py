@@ -14,12 +14,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import requests
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from . import channels, export, presets, media, pipeline, schedule, settings, style, translate, tts, updater, youtube
+from . import channels, export, presets, media, pipeline, propio, recursos, schedule, settings, style, translate, tts, updater, youtube
 from .script_parser import ScriptError
 
 settings.ensure_dirs()
@@ -30,11 +30,49 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1
 STATIC = Path(__file__).parent / "static"
 
 
+# --- cifras automáticas ------------------------------------------------------------------------
+AUTO_CIFRAS_HORAS = 6  # cada cuánto se piden solas las cifras a YouTube mientras la app está abierta
+_auto_cifras = {"ultima": 0.0, "proxima": 0.0}
+
+
+def refresh_all_stats() -> None:
+    """Pide a YouTube las cifras de cada canal conectado: el total al momento (foto del día) y las vistas por día de
+    YouTube Analytics, que sobrescriben las estimadas en cuanto YouTube las confirma (1-3 días de retraso)."""
+    for ch in channels.list_channels():
+        if not ch.token_file.exists():
+            continue
+        try:
+            youtube.sync_analytics(ch, force=True)  # primero: así stats() no la repite
+            youtube.stats(ch, refresh=True)
+        except Exception as e:  # un canal sin conexión o sin cupo no debe parar a los demás
+            print(f"[cifras] {ch.id}: {str(e)[:160]}", flush=True)
+    _auto_cifras["ultima"] = time.time()
+
+
+def _auto_cifras_loop() -> None:
+    time.sleep(20)  # deja arrancar la app primero
+    while True:
+        _auto_cifras["proxima"] = time.time() + AUTO_CIFRAS_HORAS * 3600
+        try:
+            refresh_all_stats()
+        except Exception as e:
+            print(f"[cifras] {str(e)[:160]}", flush=True)
+        time.sleep(AUTO_CIFRAS_HORAS * 3600)
+
+
+@app.on_event("startup")
+def _start_auto_cifras() -> None:
+    if not os.environ.get("CANAL_CENTRAL_SIN_AUTO"):
+        threading.Thread(target=_auto_cifras_loop, daemon=True, name="auto-cifras").start()
+
+
 # --- modelos ---------------------------------------------------------------------------------
 class ScriptIn(BaseModel):
     script: str
     tts: Optional[str] = None
-    mode: Optional[str] = None  # «shorts» = solo Shorts sueltos
+    mode: Optional[str] = None  # «shorts» = solo Shorts sueltos · «propio» = tu vídeo + voz y música
+    title: str = ""  # «Mi vídeo»: título si el guion es texto normal sin TITLE:
+    own: Optional[Dict[str, Any]] = None  # «Mi vídeo»: subtitulos, musica, ajuste
 
 
 class ChannelIn(BaseModel):
@@ -360,7 +398,7 @@ def get_channel(cid: str):
     return {"id": ch.id, **ch.data, "rutas": {"proyectos": str(ch.projects_dir), "exportar": str(ch.export_dir),
             "musica": str(ch.music_dir), "imagenes": str(ch.local_dir)},
             "musica": [{"nombre": p.stem, "credito": p.with_suffix(".credit.txt").exists()} for p in ch.music_tracks()],
-            "youtube_estado": youtube.status(ch)}
+            "youtube_estado": youtube.status(ch), "recursos_archivos": recursos.info(ch)}
 
 
 @app.put("/api/channels/{cid}")
@@ -377,6 +415,37 @@ def delete_channel(cid: str):
         raise HTTPException(400, "Hay un vídeo de este canal produciéndose. Espera a que termine.")
     dest = channels.remove(ch)
     return {"where": str(dest)}
+
+
+@app.get("/api/channels/{cid}/recursos/{kind}")
+def get_resource(cid: str, kind: str):
+    f = recursos.file(_ch(cid), kind)
+    if not f:
+        raise HTTPException(404, "Sin archivo")
+    return FileResponse(f, headers={"Cache-Control": "no-store"})
+
+
+@app.put("/api/channels/{cid}/recursos/{kind}")
+async def put_resource(cid: str, kind: str, request: Request, x_filename: str = Header("")):
+    """Sube el logo o la imagen del presentador (cuerpo = el archivo tal cual; nombre en la cabecera X-Filename)."""
+    ch = _ch(cid)
+    data = await request.body()
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(400, "La imagen es demasiado grande (máximo 25 MB)")
+    try:
+        recursos.save(ch, kind, data, x_filename)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"recursos_archivos": recursos.info(ch)}
+
+
+@app.delete("/api/channels/{cid}/recursos/{kind}")
+def delete_resource(cid: str, kind: str):
+    ch = _ch(cid)
+    if kind not in recursos.KINDS:
+        raise HTTPException(404, "Recurso desconocido")
+    recursos.remove(ch, kind)
+    return {"recursos_archivos": recursos.info(ch)}
 
 
 @app.post("/api/channels/{cid}/open/{what}")
@@ -548,6 +617,9 @@ def dashboard(refresh: bool = False):
                       "dias": min((c["mes"]["dias"] for c in ok), default=0),
                       "recientes_30d": sum(c["recientes_30d"] for c in ok)},
             "diario": history.daily_gains([c["id"] for c in ok]),
+            "exacto_hasta": min((history.exact_until(c["id"]) or "" for c in ok if c["analytics"]), default=""),
+            "auto": {"ultima": time.strftime("%H:%M", time.localtime(_auto_cifras["ultima"])) if _auto_cifras["ultima"] else "",
+                     "horas": AUTO_CIFRAS_HORAS},
             "top": sorted(top, key=lambda v: -v["vistas"])[:8]}
 
 
@@ -742,7 +814,7 @@ def channel_stats(cid: str, refresh: bool = False):
 @app.post("/api/preview")
 def preview(body: ScriptIn):
     try:
-        return pipeline.preview(body.script)
+        return pipeline.preview(body.script, body.mode, body.title)
     except ScriptError as e:
         raise HTTPException(400, str(e))
 
@@ -817,11 +889,40 @@ def projects(cid: str):
 def create_project(cid: str, body: ScriptIn):
     ch = _ch(cid)
     try:
-        folder = pipeline.create_project(ch, body.script, body.tts, body.mode)
+        folder = pipeline.create_project(ch, body.script, body.tts, body.mode, body.title, body.own)
     except ScriptError as e:
         raise HTTPException(400, str(e))
-    pipeline.start(ch, folder)
+    if body.mode != "propio":  # «Mi vídeo» empieza cuando llega el vídeo (PUT …/video)
+        pipeline.start(ch, folder)
     return {"id": folder.name}
+
+
+@app.put("/api/channels/{cid}/projects/{pid}/video")
+async def project_video(cid: str, pid: str, request: Request, x_filename: str = Header("video.mp4")):
+    """«Mi vídeo»: recibe tu vídeo tal cual (cuerpo de la petición, sin formularios) y arranca la producción."""
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    ext = Path(x_filename).suffix.lower() or ".mp4"
+    if ext not in propio.VIDEO_EXT:
+        raise HTTPException(400, f"Formato no admitido ({ext}). Usa MP4, MOV, WEBM o GIF.")
+    for old in folder.glob("original.*"):
+        old.unlink(missing_ok=True)
+    dest = folder / f"original{ext}"
+    size = 0
+    with open(dest, "wb") as f:
+        async for chunk in request.stream():
+            f.write(chunk)
+            size += len(chunk)
+    if size == 0:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(400, "El vídeo ha llegado vacío")
+    try:
+        propio.video_info(dest)
+    except media.MediaError as e:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(400, str(e))
+    pipeline.start(ch, folder)
+    return {"ok": True, "bytes": size}
 
 
 @app.get("/api/channels/{cid}/projects/{pid}")

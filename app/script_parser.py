@@ -13,6 +13,8 @@ Formato esperado (ver gpt/instrucciones_gpt.md):
     IMAGES: keyword uno; keyword dos; keyword tres
     SHORT: yes
     [VISUAL: Ugarit ruins drone]     (opcional: qué se ve desde aquí hasta la siguiente marca)
+    [PRESENTER]                      (opcional: desde aquí se ve al presentador del canal, ver recursos.py)
+    [LOGO]                           (opcional: el logo del canal sale en el cierre)
     Texto que se narra...
 """
 from __future__ import annotations
@@ -31,6 +33,7 @@ class Section:
     short_chars: int = 0  # dónde termina el pasaje del Short (marca [SHORT END]); 0 = no marcado
     cues: list[tuple[int, str]] = field(default_factory=list)  # (nº de palabra, búsqueda): plano ligado a esa frase
     caption: str = ""  # Shorts sueltos: descripción de YouTube de este Short
+    logo: bool = False  # marca [LOGO]: el logo del canal sale al final
 
 
 @dataclass
@@ -42,13 +45,18 @@ class Script:
     tags: list[str] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
     format: str = ""  # «shorts» = cada sección es un Short suelto, sin vídeo largo
+    logo: bool = False  # cabecera «LOGO: yes» o alguna marca [LOGO]: logo del canal en el cierre
 
     @property
     def word_count(self) -> int:
         return sum(len(s.narration.split()) for s in self.sections)
 
 
-_HEADER_KEYS = {"TITLE", "THUMBNAIL_TEXT", "THUMBNAIL_IDEA", "TAGS", "DESCRIPTION", "FORMAT"}
+_HEADER_KEYS = {"TITLE", "THUMBNAIL_TEXT", "THUMBNAIL_IDEA", "TAGS", "DESCRIPTION", "FORMAT", "LOGO"}
+_YES = {"yes", "si", "sí", "ja", "true", "1"}
+PRESENTER_TERM = "@presenter"  # igual que recursos.PRESENTER_TERM
+_PRESENTER_RE = re.compile(r"^\[\s*(?:PRESENTER|PRESENTADOR|MODERATOR|MODERADOR|HOST)\s*\]\.?$", re.IGNORECASE)
+_LOGO_RE = re.compile(r"^\[\s*LOGO\s*\]\.?$", re.IGNORECASE)
 _SECTION_RE = re.compile(r"^(?:#{1,3}\s*)?\**SECTION\**\s*:\s*(.+)$", re.IGNORECASE)
 _CUE_RE = re.compile(r"^(?:\[\s*(?:VISUAL|SEE|SHOT|B-?ROLL)\s*:\s*(.+?)\s*\]|>>\s*(?:VISUAL\s*:)?\s*(.+))$", re.IGNORECASE)
 _KEY_RE = re.compile(r"^\**([A-Z_]+)\**\s*:\s*(.*)$")
@@ -83,6 +91,14 @@ def parse_script(text: str) -> Script:
         line = raw.strip()
         if re.fullmatch(r"\[?\s*(CONTINUE|END)\s*\]?\.?", line, re.IGNORECASE):
             continue  # marcas de corte del GPT
+        if _LOGO_RE.match(line):
+            script.logo = True
+            if current is not None:
+                current.logo = True
+            continue  # marca del logo de cierre: no se narra
+        if current is not None and _PRESENTER_RE.match(line):
+            current.cues.append((len(_clean_narration("\n".join(narration_lines)).split()), PRESENTER_TERM))
+            continue  # el presentador sale desde aquí: no se narra
         cue = _CUE_RE.match(line) if current is not None else None
         if cue:
             term = (cue.group(1) or cue.group(2) or "").strip(" .;\"'")
@@ -114,6 +130,8 @@ def parse_script(text: str) -> Script:
                     script.thumbnail_idea = value
                 elif key == "FORMAT":
                     script.format = value.lower()
+                elif key == "LOGO":
+                    script.logo = script.logo or value.strip().lower() in _YES
                 elif key == "TAGS":
                     script.tags = [t.strip() for t in value.split(",") if t.strip()]
                 elif key == "DESCRIPTION" and value:
@@ -144,7 +162,7 @@ def parse_script(text: str) -> Script:
         raise ScriptError("No hay ninguna sección. Cada capítulo empieza con '## SECTION: Nombre'.")
     for s in script.sections:
         if not s.image_queries:
-            s.image_queries = [t for _, t in s.cues] or [s.title]
+            s.image_queries = [t for _, t in s.cues if t != PRESENTER_TERM] or [s.title]
     return script
 
 

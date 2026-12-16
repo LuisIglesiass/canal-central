@@ -7,6 +7,7 @@ sus imágenes propias, sus instrucciones de GPT, su conexión con YouTube y sus 
         gpt/ideas.txt         instrucciones del GPT de ideas
         musica/               pistas (y «<pista>.credit.txt» con el crédito si la licencia lo pide)
         imagenes_locales/     clips y fotos propios
+        recursos/             logo y presentador del canal (logo.png, presentador.png)
         youtube_token.json    autorización de YouTube de este canal
         proyectos/            un vídeo por carpeta (o la carpeta que indique carpetas.proyectos)
 """
@@ -100,6 +101,8 @@ BASE: dict = {
         "traducir": ["es", "pt", "fr", "de", "hi", "id", "ja", "ko"],
     },
     "carpetas": {"proyectos": "", "exportar": ""},
+    # recursos fijos (archivos en recursos/, ver recursos.py): presentador con [PRESENTER] y logo de cierre
+    "recursos": {"presentador_nombre": "", "marca_nombre": "", "logo_cierre": "auto", "segundos_logo": 3.5},
     "youtube": {"canal_id": "", "titulo": "", "miniatura": "", "url": ""},
     # guía del nicho (sale de la plantilla): RPM orientativo, duración, nombres, voz, música, riesgos
     "guia": {},

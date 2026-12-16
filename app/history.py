@@ -48,6 +48,26 @@ def analytics_series(cid: str) -> dict:
         return {}
 
 
+PROVISIONAL_DAYS = 1  # los últimos días que da Analytics suelen llegar incompletos: se tratan como mínimos, no como definitivos
+
+
+def _split_exact(cid: str) -> tuple[dict, dict]:
+    """Separa las cifras de Analytics en definitivas y provisionales (el último día que devuelve suele estar a medias).
+    Cada sincronización vuelve a pedir los últimos meses y sobrescribe, así que lo provisional pasa a definitivo solo."""
+    data = analytics_series(cid)
+    if len(data) <= PROVISIONAL_DAYS:
+        return data, {}
+    days = sorted(data)
+    cut = days[-PROVISIONAL_DAYS]
+    return {d: v for d, v in data.items() if d < cut}, {d: v for d, v in data.items() if d >= cut}
+
+
+def exact_until(cid: str) -> str | None:
+    """Último día con cifra definitiva de YouTube Analytics (lo posterior es estimado)."""
+    exact = _split_exact(cid)[0]
+    return max(exact) if exact else None
+
+
 def daily_map(cid: str) -> dict[str, float]:
     """Vistas de cada día de un canal: las exactas de YouTube Analytics donde las hay y, para los días que aún no
     han llegado (retraso de 1-3 días), la diferencia entre las fotos diarias."""
@@ -60,27 +80,33 @@ def daily_map(cid: str) -> dict[str, float]:
         per = max(0, b["v"] - a["v"]) / span
         for k in range(1, span + 1):
             out[(date.fromisoformat(d0) + timedelta(days=k)).isoformat()] = per
-    exact = analytics_series(cid)
+    exact, prov = _split_exact(cid)
     if exact:
         last_exact = max(exact)
         snap = out
         out = {d: float(v) for d, v in exact.items()}
-        after = sorted(d for d in snap if d > last_exact)
-        if after and pts:
+        # días aún sin cifra definitiva: desde el último exacto hasta hoy (última foto) o el último día provisional
+        end = max(([pts[-1][0]] if pts else []) + list(prov) + [last_exact])
+        d = date.fromisoformat(last_exact) + timedelta(days=1)
+        while d.isoformat() <= end:
+            snap.setdefault(d.isoformat(), 0.0)
+            d += timedelta(days=1)
+        after = sorted(x for x in snap if x > last_exact)
+        first_day = min(exact)
+        covers_all = exact[first_day] == 0  # Analytics llega a antes de que el canal tuviera vistas
+        if after and pts and covers_all:
             # Las fotos diarias van con retraso respecto a Analytics: el salto que una foto ve el día 6 pueden ser
             # vistas que Analytics ya puso en los días 4-5. Para no contarlas dos veces, lo que falta después del
-            # último dato exacto es el total actual menos lo que Analytics ya ha contado.
-            first_day = min(exact)
-            covers_all = exact[first_day] == 0  # Analytics llega a antes de que el canal tuviera vistas
-            if covers_all:
-                rest = max(0.0, pts[-1][1]["v"] - sum(exact.values()))
-                weights = [snap[d] for d in after]
-                tot = sum(weights)
-                for d, w in zip(after, weights):
-                    out[d] = rest * (w / tot if tot else 1 / len(after))
-            else:  # canal más antiguo que la ventana de Analytics: se usa la diferencia entre fotos
-                for d in after:
-                    out[d] = snap[d]
+            # último dato exacto es el total actual menos lo que Analytics ya ha contado. Lo que Analytics ya da de
+            # un día provisional es un mínimo: se respeta y solo se reparte lo que sobra.
+            rest = max(0.0, pts[-1][1]["v"] - sum(exact.values()) - sum(prov.get(x, 0) for x in after))
+            weights = [snap[x] for x in after]
+            tot = sum(weights)
+            for x, w in zip(after, weights):
+                out[x] = prov.get(x, 0) + rest * (w / tot if tot else 1 / len(after))
+        else:  # canal más antiguo que la ventana de Analytics (o sin fotos): diferencia entre fotos o lo provisional
+            for x in after:
+                out[x] = max(snap.get(x, 0.0), float(prov.get(x, 0)))
     return out
 
 
@@ -131,5 +157,7 @@ def daily_gains(cids: list[str], days: int = 45) -> list[dict]:
             out[d] = out.get(d, 0) + v
             per.setdefault(d, {})[cid] = per.get(d, {}).get(cid, 0) + v
     start = max(date.today() - timedelta(days=days), STATS_FROM).isoformat()
-    return [{"fecha": d, "vistas": round(v), "canales": {c: round(x) for c, x in per[d].items()}}
+    until = {cid: exact_until(cid) for cid in cids}
+    return [{"fecha": d, "vistas": round(v), "canales": {c: round(x) for c, x in per[d].items()},
+             "estimado": any(until[c] is None or d > until[c] for c in per[d])}
             for d, v in sorted(out.items()) if d >= start]

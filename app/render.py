@@ -108,6 +108,16 @@ def shot_clip(rc: RenderCtx, shot: Shot, seconds: float, out: Path, vertical: bo
                                     font_family=rc.estilo.get("fuente_titulos", ""), seed=seed, enc=enc[:-1],
                                     look=rc.estilo.get("monigote_estilo", "cine"), video_seed=_video_seed(shot),
                                     character=rc.estilo.get("personaje", ""), ambiente=rc.estilo.get("ambiente", ""))
+    if shot.kind == "presenter":  # presentador del canal: entero, sin recortes, con un acercamiento muy suave
+        from . import recursos
+        big = (w * 2, h * 2)
+        still = recursos.presenter_frame(rc.ch, big, settings.CACHE_DIR / "recursos" / rc.ch.id)
+        ease = f"(0.5-0.5*cos(PI*(on/{max(frames - 1, 1)})))"
+        zoom = (f"zoompan=z='1+0.05*{ease}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:"
+                f"s={w}x{h}:fps={fps}")
+        run(["ffmpeg", "-y", "-loop", "1", "-i", str(still), "-vf", zoom, "-frames:v", str(frames), "-r", str(fps),
+             *enc, str(out)])
+        return out
     if shot.kind == "pixel":
         from . import pixel
         return pixel.render_clip(shot.query, frames / fps, out, (w, h), fps, seed=seed, enc=enc[:-1],
@@ -541,8 +551,9 @@ def music_bed(tracks: list[Path | None], starts: list[float], total: float, out:
 
 
 def mux(rc: RenderCtx, video: Path, voice: Path, out: Path, music: Path | None, total: float,
-        captions: Path | None = None, caption_y: int = 0) -> Path:
-    """Une vídeo, voz, música y (opcional) una pista de subtítulos PNG generada por captions.py."""
+        captions: Path | None = None, caption_y: int = 0, logo: Path | None = None, logo_secs: float = 3.5) -> Path:
+    """Une vídeo, voz, música y (opcional) una pista de subtítulos PNG generada por captions.py.
+    `logo`: capa PNG del tamaño del vídeo (recursos.logo_frame) que aparece con un fundido los últimos `logo_secs`."""
     video, voice, out = video.resolve(), voice.resolve(), out.resolve()
     cmd = ["ffmpeg", "-y", "-i", str(video), "-i", str(voice)]
     idx = 2
@@ -566,9 +577,22 @@ def mux(rc: RenderCtx, video: Path, voice: Path, out: Path, music: Path | None, 
         audio = f"[1:a]asplit=2[v1][v2];[0:a]volume={fx_vol}[bg];{duck}"
     else:
         audio = "[1:a]anull[a]"
+    vparts, last = [], "[0:v]"
     if captions:
         cmd += ["-f", "concat", "-safe", "0", "-i", str(captions.resolve())]
-        filt = f"[0:v][{idx}:v]overlay=0:{caption_y}:eof_action=pass,format=yuv420p[v];{audio}"
+        vparts.append(f"{last}[{idx}:v]overlay=0:{caption_y}:eof_action=pass[vc]")
+        last = "[vc]"
+        idx += 1
+    if logo:
+        secs = min(float(logo_secs), max(total - 0.5, 0.5))
+        st = max(total - secs, 0.0)
+        cmd += ["-loop", "1", "-framerate", str(rc.fps), "-t", f"{secs + 0.2:.2f}", "-i", str(Path(logo).resolve())]
+        vparts.append(f"[{idx}:v]format=rgba,fade=t=in:st=0:d=0.7:alpha=1,setpts=PTS+{st:.3f}/TB[lg];"
+                      f"{last}[lg]overlay=0:0:eof_action=pass[vl]")
+        last = "[vl]"
+        idx += 1
+    if vparts:
+        filt = ";".join(vparts) + f";{last}format=yuv420p[v];{audio}"
         vmap = "[v]"
         vcodec = ["-c:v", "libx264", "-preset", rc.preset, "-crf", rc.crf]
     else:

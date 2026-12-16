@@ -400,6 +400,10 @@ body:has(#activity:not([hidden])) .view { padding-top: 64px; } /* que el indicad
 .chart .bars .bc .tip div i { position: static; max-width: none; opacity: 1; filter: none; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c); }
 .chart .tip div span { flex: 1; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
 .chart .tip div u { text-decoration: none; font-weight: 600; margin-left: 10px; }
+.chart .bars .bc.est i { opacity: .45; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.18) 0 3px, transparent 3px 7px); }
+.chart .tip .tip-est { display: block; white-space: normal; max-width: 220px; font-size: 11px; opacity: .75; margin: -2px 0 5px; line-height: 1.35; }
+.chart-note { margin-top: 8px; font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+.chart-note .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--acc); opacity: .45; }
 .chart-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); height: 20px; padding-top: 4px; }
 .need-line { position: absolute; left: 0; right: 0; margin-bottom: 20px; border-top: 1px dashed var(--warn); pointer-events: none; }
 .need-line span { position: absolute; right: 0; top: -18px; font-size: 11px; color: var(--warn); background: var(--panel); padding: 0 4px; }
@@ -967,24 +971,28 @@ function viewNew() {
   const draft = S.draft[S.cid] || '', has = draft.trim().length > 0, c = S.ch;
   S.tts = S.tts || c.voz.proveedor;
   $('#detail').innerHTML = `
-    <div><div class="eyebrow">Nuevo vídeo · ${esc(c.nombre)} ${langTag(c)}</div><h1 style="margin-top:4px;font-size:24px">Pega el guion de tu GPT <span class="muted" style="font-size:15px;font-weight:500">(en ${esc(langName(c))})</span></h1>
-    <div class="sub" id="newSub">${S.mode === 'shorts' ? 'Solo Shorts: cada sección del guion se convierte en un Short vertical independiente.' : 'La app genera la voz, busca el material, monta el vídeo y prepara 3 Shorts.'}</div></div>
-    <div class="howto">
+    <div><div class="eyebrow">Nuevo vídeo · ${esc(c.nombre)} ${langTag(c)}</div><h1 style="margin-top:4px;font-size:24px" id="newH1">${S.mode === 'propio' ? 'Sube tu vídeo y pega el guion' : 'Pega el guion de tu GPT'} <span class="muted" style="font-size:15px;font-weight:500">(en ${esc(langName(c))})</span></h1>
+    <div class="sub" id="newSub">${newSubText(S.mode)}</div></div>
+    <div class="howto">${S.mode === 'propio' ? `
+      <div><b>1 · Tu vídeo</b>El vídeo mudo que hiciste (por ejemplo, tus imágenes animadas con Claude). MP4 o MOV.</div>
+      <div><b>2 · El texto</b>Lo que dice la voz, tal cual. Sirve también el guion de tu GPT «Guionista de ${esc(c.nombre)}».</div>
+      <div><b>3 · Voz y música</b>Un par de minutos. Queda listo para programar, como cualquier otro vídeo.</div>` : `
       <div><b>1 · Pide el tema</b>En tu GPT «Guionista de ${esc(c.nombre)}». ¿Aún no lo tienes? Pestaña <a href="#/c/${S.cid}/gpt">GPT</a>.</div>
       <div><b>2 · Revisa y retoca</b>Cambia alguna frase: tu toque personal protege el canal.</div>
-      <div><b>3 · Produce</b>Unos 20-30 min. Puedes seguir usando el ordenador.</div>
+      <div><b>3 · Produce</b>Unos 20-30 min. Puedes seguir usando el ordenador.</div>`}
     </div>
-    <div class="grid" style="grid-template-columns: minmax(0,1fr) 270px; align-items:start">
-      <textarea class="editor" id="script" spellcheck="false" placeholder="Todo en ${esc(langName(c))}: título, texto de miniatura, etiquetas, descripción y narración.&#10;&#10;TITLE: …&#10;THUMBNAIL_TEXT: …&#10;TAGS: …&#10;DESCRIPTION:&#10;…&#10;&#10;## SECTION: …&#10;IMAGES: …; …; …&#10;SHORT: yes&#10;[VISUAL: …]&#10;Narración…">${esc(draft)}</textarea>
+    <div id="ownBox"></div>
+    <div class="grid" style="grid-template-columns: minmax(0,1fr) 300px; align-items:start">
+      <textarea class="editor" id="script" spellcheck="false" placeholder="${S.mode === 'propio' ? `Pega aquí lo que tiene que decir la voz, tal cual (en ${esc(langName(c))}).&#10;&#10;También vale el guion de tu GPT con TITLE:, TAGS:, DESCRIPTION: y la narración.` : `Todo en ${esc(langName(c))}: título, texto de miniatura, etiquetas, descripción y narración.&#10;&#10;TITLE: …&#10;THUMBNAIL_TEXT: …&#10;TAGS: …&#10;DESCRIPTION:&#10;…&#10;&#10;## SECTION: …&#10;IMAGES: …; …; …&#10;SHORT: yes&#10;[VISUAL: …]&#10;Narración…`}">${esc(draft)}</textarea>
       <div class="card" style="position:sticky; top:0">
         <h2>Formato</h2>
-        <div class="seg" id="segMode">${[['long', 'Vídeo + 3 Shorts'], ['shorts', 'Solo Shorts']].map(([v, l]) => `<button data-v="${v}" class="${S.mode === v ? 'on' : ''}" onclick="setMode('${v}')">${l}</button>`).join('')}</div>
+        <div class="seg" id="segMode">${[['long', 'Vídeo + Shorts'], ['shorts', 'Solo Shorts'], ['propio', 'Mi vídeo']].map(([v, l]) => `<button data-v="${v}" class="${S.mode === v ? 'on' : ''}" onclick="setMode('${v}')">${l}</button>`).join('')}</div>
         <h2 style="margin-top:18px">Voz</h2>
         <div class="seg" id="segTts">${[['elevenlabs', 'ElevenLabs'], ['kokoro', 'Kokoro'], ['piper', 'Piper'], ['prueba', 'Prueba']].map(([v, l]) => `<button data-v="${v}" class="${S.tts === v ? 'on' : ''}" onclick="setTts('${v}')">${l}</button>`).join('')}</div>
         <p class="muted small" id="ttsHint" style="margin:10px 0 16px">${ttsHint()}</p>
         <div class="grid">
           <button class="btn block" onclick="doPreview()" ${has ? '' : 'disabled'} id="bPrev">Revisar guion</button>
-          <button class="btn primary block" onclick="produce()" ${has ? '' : 'disabled'} id="bProd">${S.mode === 'shorts' ? 'Producir Shorts' : 'Producir vídeo'}</button>
+          <button class="btn primary block" onclick="produce()" ${has ? '' : 'disabled'} id="bProd">${prodLabel(S.mode)}</button>
           <div class="muted small" style="text-align:center"><span class="kbd">⌘</span> <span class="kbd">↵</span> para producir</div>
         </div>
       </div>
@@ -997,7 +1005,72 @@ function viewNew() {
     clearTimeout(S.pt); S.pt = setTimeout(() => ok && doPreview(true), 700);
   });
   ta.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') produce(); });
+  drawOwn();
   if (has) doPreview(true);
+}
+/* «Mi vídeo»: tu vídeo mudo (p. ej. una animación hecha con Claude) + guion → voz, música y subtítulos */
+const newSubText = v => v === 'shorts' ? 'Solo Shorts: cada sección del guion se convierte en un Short vertical independiente.'
+  : v === 'propio' ? 'Tu vídeo sin sonido + el texto que se narra. La app pone la voz del canal, música y subtítulos, y lo ajusta a la duración de la voz.'
+  : 'La app genera la voz, busca el material, monta el vídeo y prepara 3 Shorts.';
+const prodLabel = v => v === 'shorts' ? 'Producir Shorts' : v === 'propio' ? 'Poner voz y música' : 'Producir vídeo';
+S.own = S.own || { file: null, title: '', subtitulos: true, musica: true, ajuste: 'auto' };
+function drawOwn() {
+  const box = $('#ownBox'); if (!box) return;
+  if (S.mode !== 'propio') { box.innerHTML = ''; return; }
+  const o = S.own, f = o.file;
+  box.innerHTML = `<div class="card" style="margin-bottom:16px">
+    <div class="grid" style="grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start">
+      <div>
+        <h2 style="margin-top:0">1 · Tu vídeo</h2>
+        <label id="ownDrop" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;border-radius:12px;border:2px dashed var(--line2);cursor:pointer;padding:14px;text-align:center">
+          <input type="file" id="ownFile" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.gif" style="display:none">
+          ${f ? `<b>🎬 ${esc(f.name)}</b><span class="muted small">${(f.size / 1e6).toFixed(1)} MB · <span id="ownDur">…</span> · pulsa para cambiarlo</span>`
+              : `<b>Arrastra aquí tu vídeo</b><span class="muted small">o pulsa para elegirlo · MP4, MOV, WEBM o GIF</span>`}
+        </label>
+        <p class="muted small" style="margin:8px 0 0">Vertical (9:16) = Short · horizontal (16:9) = vídeo normal. Si trae sonido, se quita. Otras proporciones se rellenan con el propio vídeo desenfocado.</p>
+      </div>
+      <div>
+        <h2 style="margin-top:0">2 · Título y opciones</h2>
+        <input type="text" id="ownTitle" placeholder="Título del vídeo en YouTube (si el guion no trae TITLE:)" value="${esc(o.title)}">
+        <div style="margin-top:10px">
+          ${toggle(`<input type="checkbox" ${o.subtitulos ? 'checked' : ''} onchange="S.own.subtitulos=this.checked">`, 'Subtítulos', 'Con el estilo del canal, palabra a palabra en vertical.')}
+          ${toggle(`<input type="checkbox" ${o.musica ? 'checked' : ''} onchange="S.own.musica=this.checked">`, 'Música de fondo', 'Una pista de la carpeta de música del canal, baja de volumen.')}
+        </div>
+        <div class="small muted" style="margin:10px 0 6px">Si la voz y el vídeo no duran lo mismo:</div>
+        <div class="seg" id="segFit">${[['auto', 'Ajustar el vídeo a la voz'], ['video', 'Dejar el vídeo como está']].map(([v, l]) => `<button data-v="${v}" class="${o.ajuste === v ? 'on' : ''}" onclick="setFit('${v}')">${l}</button>`).join('')}</div>
+        <p class="muted small" id="fitHint" style="margin:8px 0 0">${fitHint()}</p>
+      </div>
+    </div></div>`;
+  const inp = $('#ownFile'), drop = $('#ownDrop');
+  inp.addEventListener('change', () => inp.files[0] && pickOwn(inp.files[0]));
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.style.borderColor = 'var(--text)'; });
+  drop.addEventListener('dragleave', () => { drop.style.borderColor = ''; });
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.style.borderColor = ''; const x = e.dataTransfer.files[0]; if (x) pickOwn(x); });
+  $('#ownTitle').addEventListener('input', e => { S.own.title = e.target.value; clearTimeout(S.pt); S.pt = setTimeout(() => $('#script').value.trim() && doPreview(true), 700); });
+  if (f) videoLen(f).then(d => { const el = $('#ownDur'); if (el) el.textContent = d ? `${d.toFixed(1)} s` : 'duración desconocida'; });
+}
+const fitHint = () => S.own.ajuste === 'video' ? 'El vídeo no se toca. Si la voz es más larga, se congela el último fotograma hasta que termine.'
+  : 'El vídeo dura lo mismo que la voz: se acelera o ralentiza un poco y, si es mucho más corto, se repite en bucle.';
+function setFit(v) { S.own.ajuste = v; document.querySelectorAll('#segFit button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); $('#fitHint').textContent = fitHint(); }
+function videoLen(file) {
+  return new Promise(res => { const v = document.createElement('video'); v.preload = 'metadata';
+    v.onloadedmetadata = () => { res(isFinite(v.duration) ? v.duration : 0); URL.revokeObjectURL(v.src); }; v.onerror = () => res(0);
+    v.src = URL.createObjectURL(file); });
+}
+function pickOwn(file) {
+  if (!/^video\//.test(file.type) && !/\.(mp4|mov|m4v|webm|mkv|gif)$/i.test(file.name)) return toast('Eso no parece un vídeo', 'err');
+  S.own.file = file; drawOwn();
+}
+function sendVideo(pid, file, onProgress) {
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest(), ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.mp4'])[0].toLowerCase();
+    x.open('PUT', P(`/projects/${encodeURIComponent(pid)}/video`));
+    x.setRequestHeader('X-Filename', 'video' + ext);
+    x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch (e) {} x.status < 300 ? res(d) : rej(new Error(typeof d.detail === 'string' ? d.detail : 'No se pudo subir el vídeo')); };
+    x.onerror = () => rej(new Error('No se pudo subir el vídeo'));
+    x.send(file);
+  });
 }
 function ttsHint() {
   const h = { elevenlabs: 'Voz principal del canal. Gasta 1 crédito por carácter.', kokoro: 'Gratis y local (se instala desde Ajustes del canal). Menos natural.', piper: 'Gratis y local, con voces en alemán como Thorsten (se instala desde Ajustes del canal).', prueba: 'Sin voz real: para probar el montaje sin gastar créditos.' }[S.tts] || '';
@@ -1021,17 +1094,34 @@ function voiceLangWarn(c, prov) {
 }
 function langTag(c) { return `<span class="badge" title="Idioma del canal (Ajustes del canal)" style="margin-left:6px;font-size:10px">${esc(((c && c.idioma) || 'en').toUpperCase())}</span>`; }
 function setMode(v) {
+  const prev = S.mode;
   S.mode = v; try { localStorage.setItem('cc-mode', v); } catch (e) {}
   document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  $('#bProd').textContent = v === 'shorts' ? 'Producir Shorts' : 'Producir vídeo';
-  $('#newSub').textContent = v === 'shorts' ? 'Solo Shorts: cada sección del guion se convierte en un Short vertical independiente.' : 'La app genera la voz, busca el material, monta el vídeo y prepara 3 Shorts.';
+  if (v === 'propio' || prev === 'propio') return viewNew();  // cambia la pantalla: vídeo, título y opciones
+  $('#bProd').textContent = prodLabel(v);
+  $('#newSub').textContent = newSubText(v);
+
   if ($('#script').value.trim()) doPreview(true);
 }
 function setTts(v) { S.tts = v; document.querySelectorAll('#segTts button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); $('#ttsHint').textContent = ttsHint(); }
 async function doPreview(silent) {
   try {
-    const p = await api('/api/preview', { method: 'POST', body: JSON.stringify({ script: $('#script').value }) });
+    const own = S.mode === 'propio';
+    const p = await api('/api/preview', { method: 'POST', body: JSON.stringify({ script: $('#script').value, mode: S.mode, title: own ? S.own.title : '' }) });
     const dup = p.sections.length !== new Set(p.sections.map(s => s.title)).size;
+    if (own) {
+      const secs = p.est_seconds.reduce((a, b) => a + b, 0);
+      $('#prev').innerHTML = `<div class="card" style="margin-top:16px">
+        <div class="row"><h2 style="margin:0">${esc(p.title)}</h2><span class="spacer"></span><span class="badge ok">Tu vídeo + voz</span></div>
+        <div class="grid cols-4" style="margin-top:14px">
+          <div class="stat"><b>~${secs} s</b><span>de voz (aprox.)</span></div>
+          <div class="stat"><b>${p.words.toLocaleString('es')}</b><span>palabras</span></div>
+          <div class="stat"><b>${p.chars.toLocaleString('es')}</b><span>caracteres de voz</span></div>
+          <div class="stat"><b>${p.tags.length}</b><span>etiquetas</span></div>
+        </div>
+        <p class="muted small" style="margin:12px 0 0">Un Short ideal: 120-150 palabras (45-60 s). El título sale de TITLE:, del campo de arriba o de la primera frase.</p></div>`;
+      return;
+    }
     if ((p.format || '').startsWith('short') && S.mode !== 'shorts') setMode('shorts');
     const only = S.mode === 'shorts';
     $('#prev').innerHTML = `<div class="card" style="margin-top:16px">
@@ -1051,11 +1141,30 @@ async function doPreview(silent) {
 }
 async function produce() {
   if (!$('#script').value.trim()) return;
+  if (S.mode === 'propio') return produceOwn();
   try {
     const r = await api(P('/projects'), { method: 'POST', body: JSON.stringify({ script: $('#script').value, tts: S.tts, mode: S.mode }) });
     delete S.draft[S.cid]; try { localStorage.setItem('cc-draft', JSON.stringify(S.draft)); } catch (e) {}
     toast('Producción iniciada'); go(`#/c/${S.cid}/videos/${r.id}`);
   } catch (e) { toast(e.message, 'err'); }
+}
+
+async function produceOwn() {
+  const f = S.own.file, b = $('#bProd');
+  if (!f) return toast('Primero elige tu vídeo (paso 1)', 'err');
+  b.disabled = true;
+  let r = null;
+  try {
+    r = await api(P('/projects'), { method: 'POST', body: JSON.stringify({ script: $('#script').value, tts: S.tts, mode: 'propio',
+      title: S.own.title, own: { subtitulos: S.own.subtitulos, musica: S.own.musica, ajuste: S.own.ajuste } }) });
+    await sendVideo(r.id, f, x => { b.textContent = `Subiendo vídeo… ${Math.round(x * 100)} %`; });
+    delete S.draft[S.cid]; try { localStorage.setItem('cc-draft', JSON.stringify(S.draft)); } catch (e) {}
+    S.own = { ...S.own, file: null, title: '' };
+    toast('Producción iniciada'); go(`#/c/${S.cid}/videos/${r.id}`);
+  } catch (e) {
+    if (r) api(P(`/projects/${encodeURIComponent(r.id)}`), { method: 'DELETE' }).catch(() => {});  // no deja un proyecto vacío
+    toast(e.message, 'err'); b.disabled = false; b.textContent = prodLabel('propio');
+  }
 }
 
 /* proyecto */
@@ -1728,6 +1837,27 @@ async function translateExisting(btn) {
 }
 function toggleSrc(k, s, on) { let l = [...(getPath(S.ch, k) || [])]; l = on ? [...l.filter(x => x !== s), s] : l.filter(x => x !== s); deepMerge(S.ch, nest(k, l)); chSet(k, l, tabConfig); }
 function moveSrc(k, s) { const l = [...getPath(S.ch, k)]; const i = l.indexOf(s); [l[i - 1], l[i]] = [l[i], l[i - 1]]; deepMerge(S.ch, nest(k, l)); chSet(k, l, tabConfig); }
+function resBox(kind, label, hint) {
+  const r = (S.ch.recursos_archivos || {})[kind] || {};
+  const img = r.ok ? `<img src="${P('/recursos/' + kind)}?v=${r.v}" alt="" style="width:100%;height:140px;object-fit:contain;border-radius:10px;background:repeating-conic-gradient(#0002 0 25%,#fff1 0 50%) 0 0/18px 18px">`
+    : `<div class="small dim" style="height:140px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line,#8884);border-radius:10px">Sin imagen</div>`;
+  return `<div class="f"><label>${label}</label>${img}<div class="row" style="margin-top:8px">
+    <label class="btn sm" style="cursor:pointer">${r.ok ? 'Cambiar' : 'Subir imagen'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="event.stopPropagation();resUpload('${kind}',this)"></label>
+    ${r.ok ? `<button class="btn sm ghost danger" onclick="resDelete('${kind}')">Quitar</button>` : ''}</div>${hintOf(hint)}</div>`;
+}
+async function resUpload(kind, input) {
+  const f = input.files && input.files[0]; if (!f) return;
+  try {
+    const r = await fetch(P('/recursos/' + kind), { method: 'PUT', body: f, headers: { 'X-Filename': encodeURIComponent(f.name) } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.statusText);
+    S.ch.recursos_archivos = d.recursos_archivos; toast(kind === 'logo' ? 'Logo guardado' : 'Presentador guardado'); tabConfig();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function resDelete(kind) {
+  try { const d = await api(P('/recursos/' + kind), { method: 'DELETE' }); S.ch.recursos_archivos = d.recursos_archivos; tabConfig(); }
+  catch (e) { toast(e.message, 'err'); }
+}
 async function tabConfig() {
   $('#tabview')?.classList.toggle('quiet', !!$('#cfgForm'));  // al repintar tras guardar, sin animación de entrada
   const c = S.ch, yt = c.youtube_estado || {};
@@ -1768,7 +1898,17 @@ async function tabConfig() {
       <div><h3 style="margin-top:0">Imágenes</h3>${sourcesEditor('fuentes.imagenes', IMG_SRC)}</div></div>
       <div class="grid" style="margin-top:14px">${chk('fuentes.filtro_moderno', 'Descartar imágenes modernas', '', 'Para canales de historia: evita coches, móviles o ciudades actuales y, para nombres propios («Puerta de Ishtar»), usa solo material de archivo.')}
       ${inp('fuentes.busqueda_relleno', 'Búsqueda de reserva (en inglés)', { hint: 'Si para un momento del guion no se encuentra nada, la app busca esto en su lugar, p. ej. «space» o «ancient ruins».' })}</div>
-      <div class="row" style="margin-top:12px"><button class="btn sm" onclick="api(P('/open/imagenes'),{method:'POST'})">Abrir carpeta de imágenes propias</button><span class="hint small dim">Clips y fotos tuyos: si el nombre del archivo coincide con la búsqueda, se usan primero.</span></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" onclick="api(P('/open/imagenes'),{method:'POST'})">Abrir carpeta de imágenes propias</button><span class="hint small dim">Clips y fotos tuyos: si el nombre del archivo coincide con la búsqueda, se usan siempre primero. Ejemplo: «velaros-x5-frontal.jpg» sale en el plano <code>[VISUAL: Velaros X5]</code>.</span></div>
+    </div>
+    <div class="card"><h2>Recursos del canal</h2><p class="small dim" style="margin:-6px 0 14px">Imágenes fijas que se reutilizan en todos los vídeos tal cual, sin cambiar su diseño. Mejor en PNG con fondo transparente.</p>
+      <div class="grid cols-2">${resBox('presentador', 'Presentador o personaje', 'Sale entero, centrado y sin recortar en los momentos que marque el guion.')}${resBox('logo', 'Logo', 'Sale centrado con un fundido en los últimos segundos del vídeo.')}</div>
+      <div class="form-grid" style="margin-top:14px">
+      ${inp('recursos.presentador_nombre', 'Nombre del presentador (opcional)', { ph: 'Benno', hint: 'Así también vale <code>[VISUAL: Benno]</code> en el guion.' })}
+      ${inp('recursos.marca_nombre', 'Nombre de la marca (opcional)', { ph: 'Velaros', hint: 'En modo automático, el logo sale en el cierre de los vídeos y Shorts cuya narración nombre la marca.' })}
+      ${sel('recursos.logo_cierre', 'Logo en el cierre', [['auto', 'Automático: con [LOGO] o si se nombra la marca'], ['siempre', 'En todos los vídeos y Shorts'], ['nunca', 'Nunca']])}
+      ${range('recursos.segundos_logo', 'Segundos del logo al final', 2, 8, 0.5, null, null, 'Cuánto tiempo se ve el logo antes de acabar.')}
+      </div>
+      <p class="small muted" style="margin:12px 0 0">En el guion, una línea sola con <code>[PRESENTER]</code> (o <code>[PRESENTADOR]</code>, <code>[MODERATOR]</code>) muestra al presentador desde esa frase hasta la siguiente marca <code>[VISUAL: …]</code> o el final de la sección. Una línea con <code>[LOGO]</code> pone el logo en el cierre de ese vídeo o Short. Las marcas no se leen en voz alta.</p>
     </div>
     ${c.guia && c.guia.por_que ? `<div class="card"><h2>Guía del nicho</h2><div class="grid" style="gap:8px">
       ${c.guia.rpm ? `<div class="row"><span class="badge ok">RPM ${esc(c.guia.rpm)}</span><span class="small dim">${esc(c.guia.rpm_detalle || '')}</span></div>` : ''}
@@ -2059,14 +2199,17 @@ async function viewHome(refresh) {
   const when = iso => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   const chanMonth = c => D.medido ? c.mes.vistas : c.recientes_30d;
   const fmtV = n => n.toLocaleString('es-ES', { useGrouping: 'always' });
-  const barTip = g => `<div class="tip"><b><span>${new Date(g.fecha + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span>${fmtV(g.vistas)} vistas</span></b>${
+  const barTip = g => `<div class="tip"><b><span>${new Date(g.fecha + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span>${g.estimado ? '≈ ' : ''}${fmtV(g.vistas)} vistas</span></b>${g.estimado ? '<div class="tip-est">Estimado: YouTube aún no lo ha confirmado. Se corrige solo.</div>' : ''}${
     Object.entries(g.canales || {}).sort((a, b) => b[1] - a[1]).map(([cid, v]) => { const c = D.canales.find(x => x.id === cid) || { nombre: cid, color: '#888' };
       return `<div style="--c:${esc(c.color)}"><i></i><span>${esc(c.nombre)}</span><u>${fmtV(v)}</u></div>`; }).join('')}</div>`;
+  const chartNote = D.exacto_hasta && gains.some(g => g.estimado)
+    ? `<div class="chart-note"><i class="sw"></i>Cifras exactas de YouTube hasta el ${when(D.exacto_hasta + 'T12:00')}. Los días siguientes (más claros) son estimados y se corrigen solos cuando YouTube los confirma.${D.auto?.ultima ? ` Se actualiza sola cada ${D.auto.horas} h mientras la app está abierta (última: ${D.auto.ultima}).` : ''}</div>`
+    : D.auto?.ultima ? `<div class="chart-note">Se actualiza sola cada ${D.auto.horas} h mientras la app está abierta (última: ${D.auto.ultima}).</div>` : '';
   const bars = gains.length >= 1
     ? `<div class="chart"><div class="chart-y"><span>${fmtN(Math.round(ymax))}</span><span>${fmtN(Math.round(ymax / 2))}</span><span>0</span></div>
         <div class="chart-area">${showNeed ? `<div class="need-line" style="bottom:${need / ymax * 100}%"><span>Ritmo para la meta · ${fmtN(need)}/día</span></div>` : ''}
-        <div class="bars">${gains.map((g, i) => `<div class="bc${i >= gains.length / 2 ? ' r' : ''}"><i style="height:${Math.max(2, Math.min(100, g.vistas / ymax * 100))}%"></i>${barTip(g)}</div>`).join('')}</div>
-        <div class="chart-x"><span>${when(gains[0].fecha)}</span>${gains.length > 1 ? `<span>${when(gains[gains.length - 1].fecha)}</span>` : ''}</div></div></div>`
+        <div class="bars">${gains.map((g, i) => `<div class="bc${i >= gains.length / 2 ? ' r' : ''}${g.estimado ? ' est' : ''}"><i style="height:${Math.max(2, Math.min(100, g.vistas / ymax * 100))}%"></i>${barTip(g)}</div>`).join('')}</div>
+        <div class="chart-x"><span>${when(gains[0].fecha)}</span>${gains.length > 1 ? `<span>${when(gains[gains.length - 1].fecha)}</span>` : ''}</div></div></div> + chartNote`
     : '<div class="chart-empty"><b>La gráfica empieza mañana</b><span>La app guarda una foto de tus cifras cada día que la abres. Con dos fotos (dos días distintos) ya dibuja el primer día.</span></div>';
   const icon = d => `<i><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></i>`;
   const kpi = (d, label, value, sub = '') => `<div class="kpi">${icon(d)}<div><span>${label}</span><b>${value}</b>${sub ? `<em class="kpi-sub">${sub}</em>` : ''}</div></div>`;

@@ -4724,7 +4724,8 @@ def render_clip(spec: str, seconds: float, out: Path, size: tuple[int, int] = (1
             pan = 0.0
     focus = (X(fx), ground - fig_h * 0.6)
 
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps),
+    from .media import FFMPEG  # ruta del ffmpeg encontrado (en Windows suele ser el incluido, que no está en el PATH)
+    cmd = [FFMPEG, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps),
            "-i", "-", *(enc or ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]), "-an", str(out)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     try:
@@ -5039,7 +5040,8 @@ def preview(spec: str, out: Path, size: tuple[int, int] = (1920, 1080), t: float
     """Fotograma suelto (para la vista previa de la plantilla y las miniaturas)."""
     tmp = out.with_suffix(".tmp.mp4")
     render_clip(spec, t + 0.1, tmp, size, accent=accent)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-sseof", "-0.04", "-i", str(tmp), "-frames:v", "1", str(out)], check=True)
+    from .media import FFMPEG
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-sseof", "-0.04", "-i", str(tmp), "-frames:v", "1", str(out)], check=True)
     tmp.unlink(missing_ok=True)
     return out
 

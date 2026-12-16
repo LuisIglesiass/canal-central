@@ -53,7 +53,7 @@ class Credit:
 @dataclass
 class Shot:
     path: Path
-    kind: str  # "image" | "video" | "monigote" | "pixel" (escenas dibujadas por la app)
+    kind: str  # "image" | "video" | "monigote" | "pixel" (escenas dibujadas por la app) | "presenter" (recursos del canal)
     query: str = ""
     credit: Credit | None = None
 
@@ -378,14 +378,46 @@ class ShotFinder:
         dest.mkdir(parents=True, exist_ok=True)
         rnd = random.Random(seed)
         queries = queries or [self.fallback_query]
+        from . import recursos
+        presenter = recursos.file(self.ch, "presentador")
+        if any(recursos.is_presenter(self.ch, q) for q in queries) and not presenter:
+            log("  · El guion pide el presentador, pero el canal no tiene su imagen (Ajustes del canal > Recursos del canal)")
         for drawn in ("monigote", "pixel"):  # monigotes o pixel-art: cada plano es una escena dibujada, sin descargas
             if drawn in self.video_sources:
-                return [Shot(dest / f"{k:03d}_escena.txt", drawn, queries[min(len(queries) - 1, k * len(queries) // count)])
-                        for k in range(count)]
+                out = []
+                for k in range(count):
+                    q = queries[min(len(queries) - 1, k * len(queries) // count)]
+                    if presenter and recursos.is_presenter(self.ch, q):
+                        out.append(Shot(presenter, "presenter", q))
+                    else:
+                        out.append(Shot(dest / f"{k:03d}_escena.txt", drawn, q if q != recursos.PRESENTER_TERM else "stand"))
+                return out
         shots: list[Shot] = []
         for k in range(count):
             check_pause()
             q = queries[min(len(queries) - 1, k * len(queries) // count)]
+            if recursos.is_presenter(self.ch, q):
+                if presenter:
+                    shots.append(Shot(presenter, "presenter", q))
+                    continue
+                q = self.fallback_query
+            # tus archivos cuyo nombre coincide con la búsqueda («velaros-x5-front.jpg» para [VISUAL: Velaros X5])
+            # van siempre primero, sean foto o vídeo: el plano del modelo exacto no lo cubre una galería
+            own = None
+            for kind in ("video", "image"):
+                for cand in self._search("local_match", kind, q, log):
+                    if cand.url not in self.used:
+                        own = cand
+                        break
+                if own:
+                    break
+            if own:
+                path = self._save(own, dest, len(shots))
+                if path:
+                    self.used.add(own.url)
+                    self.credits.append(own.credit)
+                    shots.append(Shot(path, own.kind, q, own.credit))
+                    continue
             # Nombres propios («Hattusa Lion Gate», «Standard of Ur») → solo material de archivo: el stock de
             # Pexels/Pixabay devuelve leones o ciudades modernas. Los términos de ambiente («desert dunes») sí usan vídeo.
             archival = self.modern_filter and any(w[:1].isupper() for w in q.split())

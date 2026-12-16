@@ -16,11 +16,11 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import captions, channels, media, render, schedule, settings, subtitles, timing, tts
+from . import captions, channels, media, propio, recursos, render, schedule, settings, subtitles, timing, tts
 from .assets import ShotFinder
 from .channels import Channel, slugify
 from .media import concat_audio, duration, fmt_timestamp
-from .script_parser import Script, parse_script
+from .script_parser import PRESENTER_TERM, Script, parse_script
 from .thumbnail import thumbnail_prompts
 
 GAP = 0.6  # pausa entre secciones (s)
@@ -66,7 +66,10 @@ def project_folder(ch: Channel, pid: str) -> Path:
     return folder
 
 
-def create_project(ch: Channel, script_text: str, provider: str | None = None, mode: str | None = None) -> Path:
+def create_project(ch: Channel, script_text: str, provider: str | None = None, mode: str | None = None,
+                   title: str = "", own: dict | None = None) -> Path:
+    if mode == "propio":  # «Mi vídeo»: el guion puede ser texto normal, sin TITLE ni secciones
+        script_text = propio.wrap_plain(script_text, title)
     script = parse_script(script_text)
     base = f"{time.strftime('%Y-%m-%d')}-{slugify(script.title, 'video')}"
     folder = ch.projects_dir / base
@@ -77,7 +80,10 @@ def create_project(ch: Channel, script_text: str, provider: str | None = None, m
     folder.mkdir(parents=True)
     (folder / "guion.txt").write_text(script_text, encoding="utf-8")
     opts = {"tts": provider or ch.voz.get("proveedor") or "elevenlabs"}
-    if mode == "shorts" or script.format.startswith("short"):
+    if mode == "propio":
+        opts["mode"] = "propio"
+        opts["propio"] = {**propio.DEFAULTS, **{k: v for k, v in (own or {}).items() if k in propio.DEFAULTS}}
+    elif mode == "shorts" or script.format.startswith("short"):
         opts["mode"] = "shorts"
     (folder / "ajustes.json").write_text(json.dumps(opts), encoding="utf-8")
     return folder
@@ -166,7 +172,7 @@ def _ensure_space(ch: Channel, folder: Path, job: Job) -> None:
         fmt = parse_script((folder / "guion.txt").read_text(encoding="utf-8")).format
     except Exception:
         opts, fmt = {}, ""
-    need = MIN_FREE_GB["shorts" if opts.get("mode") == "shorts" or fmt.startswith("short") else "long"]
+    need = MIN_FREE_GB["shorts" if opts.get("mode") in ("shorts", "propio") or fmt.startswith("short") else "long"]
     if media.free_gb(folder) >= need:
         return
     if settings.get("borrar_tras_subir") is not False:
@@ -263,11 +269,17 @@ def plan_visuals(section, words: list, seg: float, per_shot: float, seed: int = 
         beats.append((t, term))
     if not beats:
         return plan_visuals(type(section)(section.title, section.narration, section.image_queries), words, seg, per_shot, seed)
+    if beats[0][1] == PRESENTER_TERM and beats[0][0] >= 2.5:  # el presentador entra a mitad: antes, las imágenes de la sección
+        beats.insert(0, (0.0, (section.image_queries or [section.title])[0]))
     beats[0] = (0.0, beats[0][1])
     lens, queries = [], []
     for k, (a, term) in enumerate(beats):
         b = beats[k + 1][0] if k + 1 < len(beats) else seg
         inner = [p - a for p in pauses if a + 2.8 < p < b - 2.8]
+        if term == PRESENTER_TERM:  # un solo plano del presentador, sin cortes
+            lens.append(b - a)
+            queries.append(term)
+            continue
         part = render.shot_lengths(b - a, per_shot, seed=seed * 100 + k, pauses=inner, lead=1.35 if k == 0 else 1.0)
         lens += part
         queries += [term] * len(part)
@@ -355,6 +367,8 @@ def _produce(ch: Channel, folder: Path, job: Job) -> None:
 
     # 1. Voz
     voices, durs = _voices(ch, script, work, job, opts.get("tts"))
+    if opts.get("mode") == "propio":
+        return propio.produce(ch, folder, job, script, voices, durs, opts)
     if opts.get("mode") == "shorts" or script.format.startswith("short"):
         return _produce_shorts(ch, rc, folder, job, script, voices, durs)
     voice_full = concat_audio(voices, work / "voz_completa.wav", GAP)
@@ -459,7 +473,12 @@ def _produce(ch: Channel, folder: Path, job: Job) -> None:
         job.log(f"  Subtítulos del vídeo largo: {len(groups)} rótulos")
         burn = captions.caption_track(rc.look, captions.long_entries(groups), (W, captions.LONG_STRIP), work / "subs_largo", total)
     job.set_step("Montaje", 74)
-    render.mux(rc, silent, voice_full, out / "video.mp4", music, total, captions=burn, caption_y=H - captions.LONG_STRIP)
+    logo = None
+    if recursos.wants_logo(ch, script.logo, " ".join([script.title, *(s.narration for s in script.sections)])):
+        logo = recursos.logo_frame(ch, (W, H), work / "logo_cierre.png")
+        job.log("  Logo del canal en el cierre")
+    render.mux(rc, silent, voice_full, out / "video.mp4", music, total, captions=burn, caption_y=H - captions.LONG_STRIP,
+               logo=logo, logo_secs=recursos.logo_seconds(ch))
 
     # 4. Shorts (secciones marcadas con SHORT: yes; si faltan, las más cortas)
     job.set_step("Shorts", 78)
@@ -492,7 +511,10 @@ def _produce(ch: Channel, folder: Path, job: Job) -> None:
         ssubs = captions.caption_track(rc.look, captions.short_entries(timing.chunks(words[i], max_words=4, max_chars=24, hold=0.3)),
                                        (1080, 1920), sdir / "subs", length)
         dest = out / "shorts" / f"short_{n}.mp4"
-        render.mux(rc, svideo, voices[i], dest, music_secs[i], length, captions=ssubs)
+        slogo = (recursos.logo_frame(ch, (1080, 1920), sdir / "logo_cierre.png")
+                 if recursos.wants_logo(ch, s.logo, f"{s.title} {s.narration}") else None)
+        render.mux(rc, svideo, voices[i], dest, music_secs[i], length, captions=ssubs, logo=slogo,
+                   logo_secs=recursos.logo_seconds(ch))
         shorts_meta.append({"file": f"shorts/short_{n}.mp4", "title": f"{s.title} #shorts"[:100],
                             "description": f"{script.title} — full documentary on the channel.\n\n{hashtags}"})
         job.log(f"  Short {n}: {s.title} ({length:.0f}s)")
@@ -571,7 +593,11 @@ def _produce_shorts(ch: Channel, rc: render.RenderCtx, folder: Path, job: Job, s
                                            fade_in=0, fade_out=0.6)
             ssubs = captions.caption_track(rc.look, captions.short_entries(timing.chunks(words[i], max_words=4, max_chars=24, hold=0.3)),
                                            (1080, 1920), sdir / "subs", length)
-            render.mux(rc, svideo, voices[i], dest, music, length, captions=ssubs)
+            slogo = (recursos.logo_frame(ch, (1080, 1920), sdir / "logo_cierre.png")
+                     if recursos.wants_logo(ch, s.logo or (script.logo and len(script.sections) == 1),
+                                            f"{s.title} {s.narration}") else None)
+            render.mux(rc, svideo, voices[i], dest, music, length, captions=ssubs, logo=slogo,
+                       logo_secs=recursos.logo_seconds(ch))
         first = re.split(r"(?<=[.!?])\s+", s.narration.strip())[0]
         body = s.caption or first
         desc = "\n\n".join(x for x in (body, script.description.strip(), _hashtags(script.tags, base_tags),
@@ -756,8 +782,8 @@ def project_detail(ch: Channel, folder: Path) -> dict:
             "cleaned": _read_json(folder / "limpiado.json")}
 
 
-def preview(script_text: str) -> dict:
-    s = parse_script(script_text)
+def preview(script_text: str, mode: str | None = None, title: str = "") -> dict:
+    s = parse_script(propio.wrap_plain(script_text, title) if mode == "propio" else script_text)
     chars = sum(len(x.narration) for x in s.sections)
     return {"title": s.title, "sections": [asdict(x) | {"chars": len(x.narration)} for x in s.sections],
             "words": s.word_count, "chars": chars, "est_minutes": round(s.word_count / 150, 1),
