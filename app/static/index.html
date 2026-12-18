@@ -998,6 +998,8 @@ function viewNew() {
         <h2 style="margin-top:18px">Voz</h2>
         <div class="seg" id="segTts">${[['elevenlabs', 'ElevenLabs'], ['kokoro', 'Kokoro'], ['piper', 'Piper'], ['prueba', 'Prueba']].map(([v, l]) => `<button data-v="${v}" class="${S.tts === v ? 'on' : ''}" onclick="setTts('${v}')">${l}</button>`).join('')}</div>
         <p class="muted small" id="ttsHint" style="margin:10px 0 16px">${ttsHint()}</p>
+        <label class="check" style="margin:-6px 0 10px"><input type="checkbox" id="ownVoiceChk" ${S.tts === 'propia' ? 'checked' : ''} onchange="setTts(this.checked ? 'propia' : (S.ch.voz.proveedor && S.ch.voz.proveedor !== 'propia' ? S.ch.voz.proveedor : 'elevenlabs'))"> Usar mi propia grabación (archivo de voz)</label>
+        <div id="voiceBox" style="margin:0 0 16px" ${S.tts === 'propia' ? '' : 'hidden'}>${voiceBoxHtml()}</div>
         <div class="grid">
           <button class="btn block" onclick="doPreview()" ${has ? '' : 'disabled'} id="bPrev">Revisar guion</button>
           <button class="btn primary block" onclick="produce()" ${has ? '' : 'disabled'} id="bProd">${prodLabel(S.mode)}</button>
@@ -1082,7 +1084,7 @@ function sendVideo(pid, file, onProgress) {
   });
 }
 function ttsHint() {
-  const h = { elevenlabs: 'Voz principal del canal. Gasta 1 crédito por carácter.', kokoro: 'Gratis y local (se instala desde Ajustes del canal). Menos natural.', piper: 'Gratis y local, con voces en alemán como Thorsten (se instala desde Ajustes del canal).', prueba: 'Sin voz real: para probar el montaje sin gastar créditos.' }[S.tts] || '';
+  const h = { propia: 'Tu propia locución en un archivo (MP3, WAV, M4A…). La app la corta en las pausas y pone cada trozo en su sección o escena: deja medio segundo entre párrafos.', elevenlabs: 'Voz principal del canal. Gasta 1 crédito por carácter.', kokoro: 'Gratis y local (se instala desde Ajustes del canal). Menos natural.', piper: 'Gratis y local, con voces en alemán como Thorsten (se instala desde Ajustes del canal).', prueba: 'Sin voz real: para probar el montaje sin gastar créditos.' }[S.tts] || '';
   const bad = voiceLangWarn(S.ch, S.tts);
   return bad ? h + ' ⚠ ' + bad : h;
 }
@@ -1112,7 +1114,28 @@ function setMode(v) {
 
   if ($('#script').value.trim()) doPreview(true);
 }
-function setTts(v) { S.tts = v; document.querySelectorAll('#segTts button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); $('#ttsHint').textContent = ttsHint(); }
+function setTts(v) { S.tts = v; document.querySelectorAll('#segTts button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); $('#ttsHint').textContent = ttsHint(); const ck = $('#ownVoiceChk'); if (ck) ck.checked = v === 'propia'; const vb = $('#voiceBox'); if (vb) { vb.hidden = v !== 'propia'; vb.innerHTML = voiceBoxHtml(); } }
+function voiceBoxHtml() {
+  const f = S.voiceFile;
+  return `<label class="btn sm block" style="cursor:pointer">${f ? 'Cambiar grabación' : 'Elegir archivo de voz…'}<input type="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.flac" hidden onchange="pickVoice(this.files[0])"></label>
+    ${f ? `<div class="small" style="margin-top:6px">🎙 ${esc(f.name)} · ${(f.size / 1048576).toFixed(1)} MB <a href="#" onclick="S.voiceFile=null;setTts('propia');return false">quitar</a></div>` : ''}`;
+}
+function pickVoice(file) {
+  if (!file) return;
+  if (!/^audio\//.test(file.type) && !/\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name)) return toast('Eso no parece un archivo de audio (MP3, WAV, M4A…)', 'err');
+  S.voiceFile = file; setTts('propia');
+}
+function sendVoice(pid, file, start, onProgress) {
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', P(`/projects/${encodeURIComponent(pid)}/voz?start=${start ? 1 : 0}`));
+    x.setRequestHeader('X-Filename', encodeURIComponent(file.name));
+    x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch (e) {} x.status < 300 ? res(d) : rej(new Error(typeof d.detail === 'string' ? d.detail : 'No se pudo subir la grabación')); };
+    x.onerror = () => rej(new Error('No se pudo subir la grabación'));
+    x.send(file);
+  });
+}
 async function doPreview(silent) {
   try {
     const own = S.mode === 'propio';
@@ -1159,8 +1182,16 @@ async function doPreview(silent) {
 async function produce() {
   if (!$('#script').value.trim()) return;
   if (S.mode === 'propio') return produceOwn();
+  if (S.tts === 'propia' && !S.voiceFile) return toast('Elige primero el archivo con tu grabación (en «Voz»)', 'err');
+  let r = null; const b = $('#bProd');
   try {
-    const r = await api(P('/projects'), { method: 'POST', body: JSON.stringify({ script: $('#script').value, tts: S.tts, mode: S.mode }) });
+    r = await api(P('/projects'), { method: 'POST', body: JSON.stringify({ script: $('#script').value, tts: S.tts, mode: S.mode }) });
+    if (S.tts === 'propia') {
+      b.disabled = true;
+      try { await sendVoice(r.id, S.voiceFile, true, x => { b.textContent = x < 1 ? `Subiendo tu voz… ${Math.round(x * 100)} %` : 'Repartiendo la voz…'; }); }
+      catch (e) { api(P(`/projects/${encodeURIComponent(r.id)}`), { method: 'DELETE' }).catch(() => {}); b.disabled = false; b.textContent = prodLabel(S.mode); throw e; }
+      S.voiceFile = null;
+    }
     delete S.draft[S.cid]; try { localStorage.setItem('cc-draft', JSON.stringify(S.draft)); } catch (e) {}
     if (S.mode === 'escenas') S.ptab = 'escenas';
     toast(S.mode === 'escenas' ? 'Creando el primer montaje' : 'Producción iniciada'); go(`#/c/${S.cid}/videos/${r.id}`);
@@ -1173,8 +1204,10 @@ async function produceOwn() {
   b.disabled = true;
   let r = null;
   try {
+    if (S.tts === 'propia' && !S.voiceFile) throw new Error('Elige primero el archivo con tu grabación (en «Voz»)');
     r = await api(P('/projects'), { method: 'POST', body: JSON.stringify({ script: $('#script').value, tts: S.tts, mode: 'propio',
       title: S.own.title, own: { subtitulos: S.own.subtitulos, musica: S.own.musica, ajuste: S.own.ajuste } }) });
+    if (S.tts === 'propia') { await sendVoice(r.id, S.voiceFile, false, x => { b.textContent = `Subiendo tu voz… ${Math.round(x * 100)} %`; }); S.voiceFile = null; }
     await sendVideo(r.id, f, x => { b.textContent = `Subiendo vídeo… ${Math.round(x * 100)} %`; });
     delete S.draft[S.cid]; try { localStorage.setItem('cc-draft', JSON.stringify(S.draft)); } catch (e) {}
     S.own = { ...S.own, file: null, title: '' };
@@ -1225,7 +1258,7 @@ async function drawScenes(p) {
         ${p.done ? `<a class="btn sm ghost" href="${scF('subida/shorts/short_1.mp4')}" download>Descargar MP4</a><a class="btn sm ghost" href="${scF('subida/pistas/voz.wav')}" download>Solo la voz (WAV)</a>` : ''}</div>
       <div class="sc-top" style="margin-top:14px">
         <div class="f"><label>Título</label><input type="text" value="${esc(d.titulo || '')}" oninput="S.sc.doc.titulo=this.value;scDirty()"></div>
-        <div class="f"><label>Voz</label><select onchange="S.sc.tts=this.value;S.sc.doc.tts=this.value;scDirty()">${[['elevenlabs', 'ElevenLabs'], ['piper', 'Piper (gratis)'], ['kokoro', 'Kokoro (gratis, sin alemán)'], ['prueba', 'Prueba (tono, sin voz)']].map(([v, l]) => `<option value="${v}" ${S.sc.tts === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="f"><label>Voz</label><select onchange="S.sc.tts=this.value;S.sc.doc.tts=this.value;scDirty()">${[['elevenlabs', 'ElevenLabs'], ['piper', 'Piper (gratis)'], ['kokoro', 'Kokoro (gratis, sin alemán)'], ['prueba', 'Prueba (tono, sin voz)'], ['propia', 'Mi grabación']].map(([v, l]) => `<option value="${v}" ${S.sc.tts === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="f"><label>Locución grabada (un solo archivo)</label><div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center"><label class="btn sm" style="cursor:pointer;height:40px" title="Sube toda la locución en un archivo (MP3, WAV, M4A…): la app la corta en las pausas y pone cada trozo en su escena">${a.voz_completa ? 'Cambiar archivo' : 'Subir voz completa'}<input type="file" accept="audio/*" hidden onchange="scUploadFullVoice(this)"></label>${a.voz_completa ? `<span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎙 ${esc(a.voz_completa)}</span><button class="btn sm ghost" onclick="scDropFullVoice()">Quitar</button>` : `<span class="hint" style="margin:0">o una grabación por escena, en cada escena</span>`}</div></div>
         <div class="f"><label>Música</label><div class="row" style="flex-wrap:nowrap;gap:6px"><select onchange="S.sc.doc.audio.musica=this.value;scDirty(true)">${mus.map(([v, l]) => `<option value="${esc(v)}" ${a.musica === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><label class="btn sm" style="cursor:pointer;height:40px" title="Subir música">Subir<input type="file" accept="audio/*" hidden onchange="scUploadMusic(this)"></label></div></div>
         <div class="f"><label>Volumen de la música <output style="margin-left:auto">${Math.round((a.volumen ?? 0.12) * 100)} %</output></label><input type="range" min="0" max="60" step="1" value="${Math.round((a.volumen ?? 0.12) * 100)}" oninput="this.previousElementSibling.querySelector('output').textContent=this.value+' %';S.sc.doc.audio.volumen=this.value/100;scDirty(true)"></div>

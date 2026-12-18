@@ -895,9 +895,54 @@ def create_project(cid: str, body: ScriptIn):
         folder = pipeline.create_project(ch, body.script, body.tts, body.mode, body.title, body.own)
     except ScriptError as e:
         raise HTTPException(400, str(e))
-    if body.mode != "propio":  # «Mi vídeo» empieza cuando llega el vídeo (PUT …/video)
+    if body.mode != "propio" and body.tts != "propia":  # «Mi vídeo» empieza cuando llega el vídeo; «Mi grabación», cuando llega la voz
         pipeline.start(ch, folder)
     return {"id": folder.name}
+
+
+@app.put("/api/channels/{cid}/projects/{pid}/voz")
+async def project_own_voice(cid: str, pid: str, request: Request, x_filename: str = Header("voz.mp3"), start: int = 1):
+    """Tu propia grabación de voz para este vídeo (cuerpo de la petición tal cual). La app la reparte entre
+    las secciones o escenas por las pausas. start=1 arranca la producción (en «Mi vídeo» arranca el vídeo)."""
+    from urllib.parse import unquote
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    ext = Path(unquote(x_filename)).suffix.lower()
+    if ext not in tecno.AUD_EXT:
+        raise HTTPException(400, f"Formato de audio no admitido ({ext or 'sin extensión'}). Usa MP3, WAV, M4A, AAC, OGG o FLAC.")
+    rec = folder / "recursos"
+    rec.mkdir(parents=True, exist_ok=True)
+    for old in rec.glob(pipeline.OWN_VOICE + ".*"):
+        old.unlink(missing_ok=True)
+    dest = rec / f"{pipeline.OWN_VOICE}{ext}"
+    size = 0
+    with open(dest, "wb") as f:
+        async for chunk in request.stream():
+            f.write(chunk)
+            size += len(chunk)
+    if size == 0:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(400, "La grabación ha llegado vacía")
+    try:
+        secs = media.duration(dest)
+        if secs <= 0.3:
+            raise media.MediaError("La grabación no tiene sonido")
+    except media.MediaError as e:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(400, f"No se puede leer la grabación «{unquote(x_filename)}»: {e}")
+    shutil.rmtree(folder / "trabajo" / "voz", ignore_errors=True)  # los trozos de la voz anterior
+    opts_p = folder / "ajustes.json"
+    opts = json.loads(opts_p.read_text(encoding="utf-8")) if opts_p.exists() else {}
+    if opts.get("mode") == "escenas":
+        doc = tecno.load_doc(folder)
+        try:
+            tecno.split_voice(folder, doc, dest.name)
+        except (ValueError, media.MediaError) as e:
+            raise HTTPException(400, str(e))
+        tecno.save_doc(folder, doc)
+    if start and opts.get("mode") != "propio":
+        pipeline.start(ch, folder)
+    return {"ok": True, "segundos": round(secs, 1)}
 
 
 @app.put("/api/channels/{cid}/projects/{pid}/video")

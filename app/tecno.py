@@ -111,11 +111,17 @@ def ease_io(x: float) -> float:
 _fonts: dict[tuple[int, int], ImageFont.FreeTypeFont] = {}
 
 
+_font_bytes: bytes | None = None
+
+
 def font(size: int, weight: int = 700) -> ImageFont.FreeTypeFont:
     key = (size, weight)
     if key not in _fonts:
         try:
-            f = ImageFont.truetype(str(FONT_FILE), size)
+            global _font_bytes
+            if _font_bytes is None:  # en memoria: en Windows, una fuente abierta desde archivo queda bloqueada y la actualización no puede reemplazarla
+                _font_bytes = FONT_FILE.read_bytes()
+            f = ImageFont.truetype(io.BytesIO(_font_bytes), size)
             try:
                 f.set_variation_by_axes([weight])
             except Exception:
@@ -1885,6 +1891,8 @@ def scene_voice(ch, folder: Path, scene: dict, provider: str, log=print) -> tupl
         return wav, dur, timing.estimate(text.split(), wav, dur) if text else []
     if not text:
         return None, 0.0, []
+    if provider == "propia":  # vídeo con tu grabación, pero esta escena no tiene trozo: voz del canal
+        provider = (ch.voz.get("proveedor") or "elevenlabs") if ch.voz.get("proveedor") != "propia" else "elevenlabs"
     key = voice_key(ch, scene, provider)
     wav = vdir / f"{scene['id']}-{key}.wav"
     c = cfg(ch)
@@ -2344,34 +2352,29 @@ def _silences(wav: Path) -> list[tuple[float, float]]:
     return out
 
 
-def split_voice(folder: Path, doc: dict, archivo: str) -> list[dict]:
-    """Reparte una locución completa (un solo archivo) entre las escenas: corta en la pausa más cercana
-    al punto donde debería empezar cada escena según su número de palabras. Deja cada trozo como
-    «grabación propia» de su escena. Devuelve [{id, archivo, segundos}]."""
-    src = folder / "recursos" / archivo
-    if not src.exists():
-        raise missing_file(src, "audio")
-    scenes = [s for s in doc.get("escenas", []) if (s.get("texto") or "").strip()]
-    if not scenes:
-        raise ValueError("Ninguna escena tiene texto de locución.")
-    work = folder / "trabajo" / "voz"
+def split_audio(src: Path, texts: list[str], dests: list[Path], work: Path) -> list[float]:
+    """Corta una grabación completa en len(texts) trozos: cada corte cae en la pausa más cercana al punto
+    donde debería empezar el texto siguiente según su número de palabras. Escribe los trozos en dests
+    (WAV) y devuelve sus duraciones."""
     work.mkdir(parents=True, exist_ok=True)
     full = work / f"completa-{hashlib.md5(src.read_bytes()).hexdigest()[:8]}.wav"
     if not full.exists():
         media.run(["ffmpeg", "-y", "-i", str(src), "-ar", "44100", "-ac", "1", str(full)])
     total = media.duration(full)
+    if len(texts) == 1:
+        shutil.copyfile(full, dests[0])
+        return [total]
     sil = _silences(full)
-    # sin el silencio del principio y del final
     t0 = sil[0][1] if sil and sil[0][0] <= 0.05 else 0.0
     t1 = sil[-1][0] if sil and sil[-1][1] >= total - 0.05 else total
     inner = [(a, b) for a, b in sil if a > t0 + 0.05 and b < t1 - 0.05]
-    words = [max(1, len(s["texto"].split())) for s in scenes]
+    words = [max(1, len(t.split())) for t in texts]
     cuts, acc, last = [t0], 0, t0
     span = max(0.1, t1 - t0)
-    for k in range(len(scenes) - 1):
+    for k in range(len(texts) - 1):
         acc += words[k]
         want = t0 + span * acc / sum(words)
-        win = span / len(scenes) * 0.6
+        win = span / len(texts) * 0.6
         cands = [((a + b) / 2, b - a) for a, b in inner if (a + b) / 2 > last + 0.3]
         # la pausa más cercana a lo esperado; las largas (cambio de párrafo) pesan más
         best = min(cands, key=lambda c: abs(c[0] - want) - min(c[1], 1.5) * win * 0.5, default=None)
@@ -2380,19 +2383,37 @@ def split_voice(folder: Path, doc: dict, archivo: str) -> list[dict]:
         cuts.append(cut)
         last = cut
     cuts.append(t1)
-    out, stem = [], Path(archivo).stem[:30]
+
     def gap(t):  # la pausa en la que cae un corte
         return next(((x, y) for x, y in inner if x - 0.01 <= t <= y + 0.01), None)
-    for k, s in enumerate(scenes):
+    out = []
+    for k in range(len(texts)):
         a, b = cuts[k], cuts[k + 1]
-        ga, gb = (gap(a) if k else None), (gap(b) if k < len(scenes) - 1 else None)
+        ga, gb = (gap(a) if k else None), (gap(b) if k < len(texts) - 1 else None)
         if ga:  # cada trozo empieza justo antes de hablar y acaba poco después: la pausa la pone el montaje
             a = max(a, ga[1] - 0.08)
         if gb:
             b = min(b, gb[0] + 0.15)
-        name = f"{stem}-{s['id']}-{int(a * 1000)}.wav"
-        media.run(["ffmpeg", "-y", "-i", str(full), "-ss", f"{a:.3f}", "-to", f"{b:.3f}", str(folder / "recursos" / name)])
-        s["audio_propio"] = name
-        out.append({"id": s["id"], "archivo": name, "segundos": round(media.duration(folder / "recursos" / name), 1)})
+        media.run(["ffmpeg", "-y", "-i", str(full), "-ss", f"{a:.3f}", "-to", f"{b:.3f}", str(dests[k])])
+        out.append(media.duration(dests[k]))
+    return out
+
+
+def split_voice(folder: Path, doc: dict, archivo: str) -> list[dict]:
+    """Reparte una locución completa (un solo archivo) entre las escenas y deja cada trozo como
+    «grabación propia» de su escena. Devuelve [{id, archivo, segundos}]."""
+    src = folder / "recursos" / archivo
+    if not src.exists():
+        raise missing_file(src, "audio")
+    scenes = [s for s in doc.get("escenas", []) if (s.get("texto") or "").strip()]
+    if not scenes:
+        raise ValueError("Ninguna escena tiene texto de locución.")
+    stem = Path(archivo).stem[:30]
+    dests = [folder / "recursos" / f"{stem}-{s['id']}.wav" for s in scenes]
+    durs = split_audio(src, [s["texto"] for s in scenes], dests, folder / "trabajo" / "voz")
+    out = []
+    for s, d, sec in zip(scenes, dests, durs):
+        s["audio_propio"] = d.name
+        out.append({"id": s["id"], "archivo": d.name, "segundos": round(sec, 1)})
     doc.setdefault("audio", {})["voz_completa"] = archivo
     return out

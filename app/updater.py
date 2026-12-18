@@ -112,13 +112,43 @@ def _run(cmd: list[str], **kw) -> None:
         raise RuntimeError((r.stderr or r.stdout).strip()[-600:])
 
 
+def _same(a: Path, b: Path) -> bool:
+    try:
+        return b.is_file() and a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
+    except OSError:
+        return False
+
+
+def _copy_file(s: Path, d: Path) -> None:
+    """Copia un archivo si ha cambiado. Los que no cambian no se tocan: en Windows un archivo en uso
+    (p. ej. una fuente abierta por la app, «WinError 1224») no se puede sobrescribir."""
+    if _same(s, d):
+        return
+    d.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        shutil.copy2(s, d)
+    except OSError:  # WinError 1224 / 32: archivo en uso
+        if os.name != "nt":
+            raise
+        old = d.with_name(d.name + ".viejo")  # Windows deja renombrar un archivo en uso aunque no sobrescribirlo
+        try:
+            old.unlink(missing_ok=True)
+        except OSError:
+            pass
+        d.rename(old)
+        shutil.copy2(s, d)
+
+
 def _copy(src: Path, dst: Path, names: list[str]) -> None:
     for name in names:
         s, d = src / name, dst / name
         if s.is_dir():
-            shutil.copytree(s, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
+            for f in s.rglob("*"):
+                rel = f.relative_to(s)
+                if f.is_file() and "__pycache__" not in rel.parts and f.name != ".DS_Store":
+                    _copy_file(f, d / rel)
         elif s.exists():
-            shutil.copy2(s, d)
+            _copy_file(s, d)
 
 
 def _git_pull(root: Path, python: str) -> str:
