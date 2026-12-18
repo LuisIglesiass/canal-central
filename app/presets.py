@@ -257,6 +257,40 @@ PRESETS: dict[str, dict] = {
     },
 
     # ---------------------------------------------------------------- nichos nuevos (ordenados por RPM)
+    "noir": {
+        "label": "Filosofía en óleo (estilo IntraNoir)",
+        "nicho": "philosophy and psychology for self-mastery, told through the lives of history's great minds and classical oil paintings",
+        "descripcion_canal": "dark, calm channel about philosophy and self-mastery, illustrated with classical paintings",
+        "color": "#c9a46a",
+        "voz": _voz(V_BRIAN, 0.55),
+        "estilo": {"acento": "#d9b77a", "acento_rotulos": "#d9b77a", "acento_suave": "#c8b48e", "texto": "#f4efe6",
+                   "sombra": "#080605", "fuente_subtitulos": "Optima Bold", "fuente_titulos": "Big Caslon",
+                   "fuente_rotulo": "Optima", "fuente_lugar": "Optima Italic", "rotulo": "clasico", "numeros": "romanos",
+                   "ornamento": "rombo", "etalonaje": "calido", "capa": "ninguna", "transiciones": "suaves", "grano": True},
+        "montaje": {"segundos_plano": 6.5, "proporcion_video": 0.1, "transicion": 1.0, "calidad_crf": 22},
+        "fuentes": {"imagenes": ["met", "wikimedia", "local", "pixabay"], "videos": ["local_match", "wikimedia", "pexels"],
+                    "filtro_moderno": True, "busqueda_relleno": "oil painting man alone"},
+        "publicacion": {"hashtags": "#shorts #philosophy #selfimprovement #wisdom #stoicism", "categoria": "27", "dia": 2,
+                        "hora": "14:00", "hora_shorts": "18:00",
+                        "miniatura_estilo": ("Style: a classical 19th-century oil painting (academic realism or Romanticism), visible brushwork and "
+                                             "old varnish, deep chiaroscuro, near-black background, warm candle or dusk light, muted ochre, umber and "
+                                             "deep red. A solitary man in period clothing, serious and contemplative. Looks like a real museum "
+                                             "painting, never a photo or 3D render. " + _THUMB_TAIL),
+                        "miniatura_escala": "a lone figure on a cliff, in a doorway or at a candlelit desk"},
+        "gpt": {"duracion": "about 8-10 minutes", "palabras": "1,250-1,450", "max_chars": "9,000",
+                "secciones": "8-12 short chapters of 100-200 words", "plantilla": "noir",
+                "narrador": "a deep, calm, grave male voice", "temas_ejemplo": '"the man who can be alone", "how to stop seeking approval"',
+                "pautas_visuales": "",
+                "material_gratis": ("public-domain oil paintings, engravings and drawings from The Met and Wikimedia Commons "
+                                    "(portraits of philosophers, Romantic landscapes, candlelit interiors, genre scenes)")},
+        "guia": {"rpm": "$6 – $10", "rpm_detalle": "8-12 min, audiencia EE. UU./Reino Unido · estimación de nicho autoayuda/filosofía",
+                 "duracion": "8-10 min, uno al día",
+                 "nombres": ["Mind in Oil", "Vesper Philosophy", "The Inner Gallery", "Ink & Umbra"],
+                 "voz": "Masculina grave y lenta (Brian, Adam) o una de tu biblioteca de ElevenLabs (Cornelius, Grant).",
+                 "musica": "Piano oscuro y lento, chelo, drones graves. Nada épico ni con percusión.",
+                 "por_que": "Formato corto (≈1.400 palabras, poco gasto de voz) que permite subir a diario; imágenes gratis y bonitas de dominio público.",
+                 "riesgo": "Nicho lleno de citas falsas y clones con IA: cita fuentes reales en la descripción y cuenta historias concretas."},
+    },
     "jardineria": {
         "label": "Jardinería y huerto",
         "nicho": "gardening, growing food and the quiet life of plants",
@@ -874,7 +908,7 @@ PRESETS: dict[str, dict] = {
 }
 
 # Orden en el selector: originales primero, después los nichos por RPM
-ORDER = ["espacio", "historia", "tecno", "monigotes", "pixel", "lucky", "jardineria", "nostalgia", "realeza", "terror", "prepping", "paranormal", "estoicismo",
+ORDER = ["espacio", "historia", "tecno", "monigotes", "pixel", "lucky", "noir", "jardineria", "nostalgia", "realeza", "terror", "prepping", "paranormal", "estoicismo",
          "psicologia", "ciencia", "viajes", "negocios", "superacion", "espiritualidad", "cristianismo", "fauna",
          "desastres", "catastrofes", "militar", "aviacion", "general"]
 

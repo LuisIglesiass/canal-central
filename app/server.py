@@ -1015,6 +1015,19 @@ def scenes_new(cid: str, pid: str, body: Dict[str, Any]):
     return sc
 
 
+@app.post("/api/channels/{cid}/projects/{pid}/escenas/voz_completa")
+def scenes_full_voice(cid: str, pid: str, body: Dict[str, Any]):
+    """Reparte una locución completa (ya subida con /archivo) entre las escenas y guarda el montaje."""
+    ch, folder, _ = _scenes_project(cid, pid)
+    doc = body.get("doc") or tecno.load_doc(folder)
+    try:
+        trozos = tecno.split_voice(folder, doc, str(body.get("archivo") or ""))
+    except (ValueError, media.MediaError) as e:
+        raise HTTPException(400, str(e))
+    tecno.save_doc(folder, doc)
+    return {"trozos": trozos, "doc": doc}
+
+
 @app.post("/api/channels/{cid}/projects/{pid}/escenas/{sid}/vista")
 def scenes_preview(cid: str, pid: str, sid: str):
     ch, folder, opts = _scenes_project(cid, pid)

@@ -1226,6 +1226,7 @@ async function drawScenes(p) {
       <div class="sc-top" style="margin-top:14px">
         <div class="f"><label>Título</label><input type="text" value="${esc(d.titulo || '')}" oninput="S.sc.doc.titulo=this.value;scDirty()"></div>
         <div class="f"><label>Voz</label><select onchange="S.sc.tts=this.value;S.sc.doc.tts=this.value;scDirty()">${[['elevenlabs', 'ElevenLabs'], ['piper', 'Piper (gratis)'], ['kokoro', 'Kokoro (gratis, sin alemán)'], ['prueba', 'Prueba (tono, sin voz)']].map(([v, l]) => `<option value="${v}" ${S.sc.tts === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="f"><label>Locución grabada (un solo archivo)</label><div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center"><label class="btn sm" style="cursor:pointer;height:40px" title="Sube toda la locución en un archivo (MP3, WAV, M4A…): la app la corta en las pausas y pone cada trozo en su escena">${a.voz_completa ? 'Cambiar archivo' : 'Subir voz completa'}<input type="file" accept="audio/*" hidden onchange="scUploadFullVoice(this)"></label>${a.voz_completa ? `<span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎙 ${esc(a.voz_completa)}</span><button class="btn sm ghost" onclick="scDropFullVoice()">Quitar</button>` : `<span class="hint" style="margin:0">o una grabación por escena, en cada escena</span>`}</div></div>
         <div class="f"><label>Música</label><div class="row" style="flex-wrap:nowrap;gap:6px"><select onchange="S.sc.doc.audio.musica=this.value;scDirty(true)">${mus.map(([v, l]) => `<option value="${esc(v)}" ${a.musica === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><label class="btn sm" style="cursor:pointer;height:40px" title="Subir música">Subir<input type="file" accept="audio/*" hidden onchange="scUploadMusic(this)"></label></div></div>
         <div class="f"><label>Volumen de la música <output style="margin-left:auto">${Math.round((a.volumen ?? 0.12) * 100)} %</output></label><input type="range" min="0" max="60" step="1" value="${Math.round((a.volumen ?? 0.12) * 100)}" oninput="this.previousElementSibling.querySelector('output').textContent=this.value+' %';S.sc.doc.audio.volumen=this.value/100;scDirty(true)"></div>
         <div class="f"><label>Audio del MP4</label><select onchange="S.sc.doc.audio.salida=this.value;scDirty(true)">${[['mezcla', 'Voz + música'], ['voz', 'Solo voz'], ['sin_audio', 'Sin audio']].map(([v, l]) => `<option value="${v}" ${a.salida === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -1310,6 +1311,20 @@ async function scUploadVisual(i, k, input) {
 async function scUploadAudio(i, input) {
   const f = input.files && input.files[0]; if (!f) return;
   try { const name = await scUpload(f); scSet(i, 'audio_propio', name); drawScenes(S.p); } catch (e) { toast(e.message, 'err'); }
+}
+async function scUploadFullVoice(input) {
+  const f = input.files && input.files[0]; if (!f) return;
+  try {
+    toast('Subiendo y repartiendo la voz entre las escenas…');
+    const name = await scUpload(f);
+    const r = await api(P(`/projects/${encodeURIComponent(S.pid)}/escenas/voz_completa`), { method: 'POST', body: JSON.stringify({ archivo: name, doc: S.sc.doc }) });
+    S.sc.doc = r.doc; S.sc.dirty = false; drawScenes(S.p);
+    toast(`Voz repartida en ${r.trozos.length} escenas. Escucha cada una con «Vista previa»; si un corte no cae bien, sube la grabación de esa escena aparte.`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+function scDropFullVoice() {
+  if (!confirm('¿Quitar la locución grabada? Las escenas volverán a usar la voz elegida arriba.')) return;
+  S.sc.doc.escenas.forEach(s => { s.audio_propio = null; }); delete S.sc.doc.audio.voz_completa; scDirty(); drawScenes(S.p);
 }
 async function scUploadMusic(input) {
   const f = input.files && input.files[0]; if (!f) return;

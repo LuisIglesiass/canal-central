@@ -105,6 +105,10 @@ def parse_script(text: str) -> Script:
             if term:
                 current.cues.append((len(_clean_narration("\n".join(narration_lines)).split()), term))
             continue  # marca visual: no se narra
+        short_mark = re.fullmatch(r"\[\s*SHORT\s*(?::\s*(\w+))?\s*\]\.?", line, re.IGNORECASE) if current is not None else None
+        if short_mark:  # el GPT a veces escribe «[SHORT: yes]» dentro de la narración: es la marca, no se lee
+            current.is_short = (short_mark.group(1) or "yes").lower() in _YES
+            continue
         if current is not None and re.fullmatch(r"\[?\s*SHORT[ _-]?END\s*\]?\.?", line, re.IGNORECASE):
             current.short_chars = len(_clean_narration("\n".join(narration_lines)))
             continue  # fin del pasaje del Short: no se narra
