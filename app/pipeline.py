@@ -324,11 +324,30 @@ def short_length(section, voice: Path, dur: float, max_seconds: float) -> float:
 
 
 # --- producción -------------------------------------------------------------------------------
+OWN_VOICE = "voz_propia"
+
+
+def own_voice(folder: Path) -> Path | None:
+    """La grabación de voz subida para este vídeo (recursos/voz_propia.*), si hay."""
+    return next(iter(sorted((folder / "recursos").glob(OWN_VOICE + ".*"))), None) if (folder / "recursos").exists() else None
+
+
 def _voices(ch: Channel, script: Script, work: Path, job: Job, provider: str | None) -> tuple[list[Path], list[float]]:
     """Voz de cada sección (se reutiliza si ya existe: no gasta caracteres de ElevenLabs al repetir)."""
     job.set_step("Voz", 5)
     voices: list[Path] = []
     use = (provider or ch.voz.get("proveedor") or "elevenlabs").lower()
+    own = own_voice(work.parent)
+    if own or use == "propia":  # tu grabación: se reparte entre las secciones, sin generar voz
+        if not own:
+            raise media.MediaError("Este vídeo usa tu grabación, pero no está en el proyecto. Súbela de nuevo con «Subir mi grabación».")
+        dests = [work / "voz" / f"{i:02d}.wav" for i in range(len(script.sections))]
+        if not all(d.exists() for d in dests):
+            job.log(f"  Tu grabación «{own.name}»: repartiéndola entre {len(dests)} sección(es) por las pausas")
+            tecno.split_audio(own, [s.narration for s in script.sections], dests, work / "voz")
+        job.state["progress"] = 25
+        job.save()
+        return dests, [duration(v) for v in dests]
     for i, s in enumerate(script.sections):
         media.check_pause()
         wav = work / "voz" / f"{i:02d}.wav"
