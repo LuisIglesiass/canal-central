@@ -1,6 +1,7 @@
 #!/bin/bash
 # Publica tus cambios: pone número de versión nuevo, guarda las novedades y lo sube todo a GitHub.
-# Quien tenga la app instalada verá el aviso «Hay una versión nueva» al abrirla (o en media hora).
+# Quien tenga la app instalada verá el aviso «Hay una versión nueva» al abrirla (o en media hora),
+# o al pulsar «Buscar actualizaciones» en Ajustes › Versión.
 cd "$(dirname "$0")/.." || exit 1
 fin() { echo ""; read -r -p "Pulsa Intro para cerrar"; exit "$1"; }
 echo ""

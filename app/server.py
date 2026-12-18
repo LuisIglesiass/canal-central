@@ -854,6 +854,7 @@ def _leave(restart: bool) -> None:
 
 @app.get("/api/update")
 def update_check():
+    """Comprueba en GitHub si hay versión nueva (la llaman el aviso automático y el botón de Ajustes)."""
     return updater.check()
 
 

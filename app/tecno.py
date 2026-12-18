@@ -199,7 +199,7 @@ _LENSES = ["Ultraweitwinkel", "Weitwinkel", "Teleobjektiv", "Tele", "Makro", "Li
 _FEATURES = {"home-taste": "Die runde Home-Taste", "home button": "The home button", "botón de inicio": "El botón de inicio",
              "notch": "Die Notch", "dynamic island": "Dynamic Island", "face id": "Face ID", "touch id": "Touch ID",
              "usb-c": "USB-C", "lightning": "Lightning-Anschluss"}
-_SCENE_MARK = re.compile(r"^\s*\[(?:SZENE|SCENE|ESCENA)\s*:\s*([a-záéíóú]+)\s*\]\s*$", re.I | re.M)
+_SCENE_MARK = re.compile(r"^\s*\[(?:SZENE|SCENE|ESCENA)\s*:\s*([a-záéíóúäöü/&\- ]+?)\s*\]\s*$", re.I | re.M)
 _TIME_MARK = re.compile(r"^\s*[\[(]?\d{1,2}:\d{2}(?:[.,]\d+)?(?:\s*[-–]\s*\d{1,2}:\d{2}(?:[.,]\d+)?)?[\])]?\s*[:\-–]?\s*", re.M)
 _CURRENCY = r"(?:€|Euro|EUR|Dollar|\$|Franken|CHF|euros?)"
 
@@ -259,6 +259,18 @@ def _scene(tipo: str, texto: str, **datos) -> dict:
     return {"tipo": tipo, "texto": texto.strip(), "duracion": None, "visual": [], "datos": datos}
 
 
+# Nombres de escena en alemán / inglés / con tilde → tipo interno
+_MARK_ALIAS = {"hook": "gancho", "intro": "gancho", "start": "gancho", "gerät": "dispositivo", "geraet": "dispositivo", "device": "dispositivo",
+               "preise": "precios", "preis": "precios", "prices": "precios", "price": "precios", "kamera": "camaras", "kameras": "camaras",
+               "cámaras": "camaras", "camera": "camaras", "cameras": "camaras", "steckbrief": "ficha", "karte": "ficha", "card": "ficha",
+               "bild": "imagen", "image": "imagen", "video": "imagen", "liste": "lista", "list": "lista", "top": "lista",
+               "vergleich": "versus", "vs": "versus", "zahl": "dato", "fakt": "dato", "fact": "dato", "number": "dato",
+               "vorhernachher": "antesdespues", "beforeafter": "antesdespues", "zeitleiste": "linea", "timeline": "linea",
+               "línea": "linea", "geschichte": "linea", "procontra": "proscontras", "proscons": "proscontras", "umfrage": "encuesta",
+               "frage": "encuesta", "poll": "encuesta", "question": "encuesta", "marke": "marca", "brand": "marca", "shop": "marca",
+               "ende": "cierre", "outro": "cierre", "end": "cierre", "schluss": "cierre"}
+
+
 def strip_marks(text: str) -> str:
     return _TIME_MARK.sub("", text)
 
@@ -277,6 +289,8 @@ def parse_scenes(text: str, ch=None) -> list[dict]:
         mk = _SCENE_MARK.search(para)
         if mk:
             forced = mk.group(1).lower()
+            forced = re.sub(r"[\s/&\-]+", "", forced)
+            forced = _MARK_ALIAS.get(forced, forced)
             para = _SCENE_MARK.sub("", para)
         para = strip_marks(para).strip()
         if para:

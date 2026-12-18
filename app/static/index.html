@@ -871,7 +871,10 @@ async function viewSettings() {
           ${toggle(`<input type="checkbox" ${s.borrar_tras_subir ? 'checked' : ''} onchange="saveSet({borrar_tras_subir:this.checked})">`, 'Borrar los vídeos del ordenador al subirlos', 'Cuando un vídeo y sus Shorts ya están subidos o programados en YouTube, se borran sus vídeos y archivos de trabajo (varios GB por vídeo). Se quedan el guion, los textos, la miniatura y el enlace de YouTube.')}
           <div id="storageInfo" class="small muted">Calculando el espacio que ocupan los vídeos…</div>
         </div></div>
-        <div class="card"><h2>Versión</h2><p class="small muted" style="margin:0">Canal Central <b>${esc(s.version || 'desarrollo')}</b>. Cuando haya una versión nueva, la app te avisa y la instalas con un clic.</p></div>
+        <div class="card"><h2>Versión</h2><div class="row" style="justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <p class="small muted" style="margin:0;flex:1;min-width:220px">Canal Central <b>${esc(s.version || 'desarrollo')}</b>. La app busca versiones nuevas al abrirse y cada media hora; con el botón lo compruebas ahora mismo.</p>
+          <button class="btn" id="upCheckBtn" onclick="checkUpdate(true)">Buscar actualizaciones</button></div>
+          <p class="small muted" id="upCheckMsg" style="margin:8px 0 0">${updateStatusText()}</p></div>
       </div>
     </div>`;
   if (s.elevenlabs_key.set) loadElInfo();
@@ -2591,10 +2594,25 @@ function coverScreen(action) {
 })();
 
 /* ================= actualizaciones ================= */
-async function checkUpdate() {
+function updateStatusText(u = S.updateInfo) {
+  if (!u) return '';
+  const when = new Date(u.comprobado).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (u.error) return `⚠ ${esc(u.error)}`;
+  if (u.disponible) return `Hay una versión nueva: ${esc(u.nueva)}.`;
+  return `✓ Tienes la última versión (comprobado a las ${when}).`;
+}
+async function checkUpdate(manual = false) {
   if (S.off || $('#update')) return;
-  const u = await api('/api/update').catch(() => null);
-  if (!u?.disponible || S.updateLater === u.nueva) return;
+  const btn = manual && $('#upCheckBtn'), msg = $('#upCheckMsg');
+  if (btn) { btn.disabled = true; btn.textContent = 'Comprobando…'; }
+  if (manual && msg) msg.textContent = 'Preguntando a GitHub si hay una versión nueva…';
+  const u = await api('/api/update?t=' + Date.now(), { cache: 'no-store' })
+    .catch(e => ({ error: e.message || 'No se ha podido comprobar.', comprobado: new Date().toISOString() }));
+  S.updateInfo = u;
+  if (btn) { btn.disabled = false; btn.textContent = 'Buscar actualizaciones'; }
+  if ($('#upCheckMsg')) $('#upCheckMsg').innerHTML = updateStatusText(u);
+  if (manual && !u.disponible) { toast(u.error || 'Ya tienes la última versión', u.error ? 'err' : 'ok'); return; }
+  if (!u?.disponible || (!manual && S.updateLater === u.nueva)) return;
   const el = document.createElement('div'); el.className = 'update-back'; el.id = 'update';
   el.innerHTML = `<div class="update-box" role="dialog" aria-modal="true" aria-labelledby="upTitle">
     <img src="/favicon.svg" alt=""><h2 id="upTitle">Hay una versión nueva</h2>
@@ -2609,12 +2627,16 @@ async function checkUpdate() {
     $('#upNow').disabled = $('#upLater').disabled = true;
     $('#upMsg').textContent = 'Descargando e instalando… no cierres la app.'; $('#upNow').textContent = 'Actualizando…';
     try { await api('/api/update', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Canal': '1' } }); }
-    catch (e) { $('#upMsg').textContent = e.message; $('#upLater').disabled = false; $('#upLater').textContent = 'Cerrar'; return; }
+    catch (e) { $('#upMsg').textContent = e.message; $('#upNow').disabled = $('#upLater').disabled = false; $('#upNow').textContent = 'Reintentar'; $('#upLater').textContent = 'Cerrar'; return; }
     el.remove(); coverScreen('actualizar');
   };
 }
-setTimeout(checkUpdate, 1500);
-setInterval(checkUpdate, 30 * 60 * 1000);
+setTimeout(() => checkUpdate(), 1500);
+setInterval(() => checkUpdate(), 30 * 60 * 1000);
+// al volver a la ventana tras un rato fuera, se comprueba otra vez (antes solo al abrir y cada media hora)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - new Date(S.updateInfo?.comprobado || 0) > 10 * 60 * 1000) checkUpdate();
+});
 
 /* ================= arranque ================= */
 (async () => {
