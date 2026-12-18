@@ -19,7 +19,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from . import channels, export, presets, media, pipeline, propio, recursos, schedule, settings, style, translate, tts, updater, youtube
+from . import channels, export, presets, media, pipeline, propio, recursos, schedule, settings, style, tecno, translate, tts, updater, youtube
 from .script_parser import ScriptError
 
 settings.ensure_dirs()
@@ -521,11 +521,13 @@ def put_gpt(cid: str, body: GptIn):
 
 
 @app.post("/api/channels/{cid}/gpt/reset/{kind}")
-def reset_gpt(cid: str, kind: str):
+def reset_gpt(cid: str, kind: str, plantilla: str = ""):
     ch = _ch(cid)
     if kind not in ("guionista", "ideas"):
         raise HTTPException(404, "Tipo desconocido")
-    ch.set_gpt_text(kind, channels.gpt_from_template(kind, ch))
+    if plantilla and plantilla not in channels.PRESETS:
+        raise HTTPException(404, "Plantilla desconocida")
+    ch.set_gpt_text(kind, channels.gpt_from_template(kind, ch, plantilla or None))
     return get_gpt(cid)
 
 
@@ -952,6 +954,137 @@ def project_file(cid: str, pid: str, path: str):
     if folder not in f.parents or not f.is_file():
         raise HTTPException(404, "Archivo no encontrado")
     return FileResponse(f)
+
+
+# --- vídeos por escenas (modo «escenas», app/tecno.py) ----------------------------------------------------------------
+def _scenes_project(cid: str, pid: str):
+    ch = _ch(cid)
+    folder = _folder(ch, pid)
+    opts = json.loads((folder / "ajustes.json").read_text(encoding="utf-8"))
+    if opts.get("mode") != "escenas":
+        raise HTTPException(400, "Este vídeo no es un vídeo por escenas")
+    return ch, folder, opts
+
+
+def _err(e: Exception):
+    """Errores legibles: si falta un archivo o un programa, su nombre y la ruta que se intentó abrir."""
+    if isinstance(e, HTTPException):
+        raise e
+    if isinstance(e, FileNotFoundError):
+        name = Path(e.filename or "").name or "archivo"
+        raise HTTPException(500, f"Falta «{name}». Ruta que se intentó abrir: {e.filename or '(desconocida)'}")
+    if isinstance(e, OSError) and getattr(e, "filename", None):
+        raise HTTPException(500, f"No se pudo abrir «{Path(e.filename).name}» ({e.strerror}). Ruta: {e.filename}")
+    raise HTTPException(500 if not isinstance(e, ValueError) else 400, str(e))
+
+
+@app.get("/api/channels/{cid}/projects/{pid}/escenas")
+def scenes_get(cid: str, pid: str):
+    ch, folder, opts = _scenes_project(cid, pid)
+    st = tecno.status(ch, folder, opts.get("tts") or ch.voz.get("proveedor") or "elevenlabs")
+    music = [p.name for p in ch.music_tracks()] if hasattr(ch, "music_tracks") else []
+    uploads = sorted(p.name for p in (folder / "recursos").glob("*")) if (folder / "recursos").is_dir() else []
+    return {**st, "tipos": tecno.TYPES, "musica_canal": music, "subidos": uploads, "tts": opts.get("tts") or ch.voz.get("proveedor"),
+            "running": pipeline.is_running(ch, folder)}
+
+
+@app.put("/api/channels/{cid}/projects/{pid}/escenas")
+def scenes_put(cid: str, pid: str, body: Dict[str, Any]):
+    ch, folder, opts = _scenes_project(cid, pid)
+    if pipeline.is_running(ch, folder):
+        raise HTTPException(409, "Se está exportando: espera a que termine para guardar cambios")
+    if not isinstance(body.get("escenas"), list) or not body["escenas"]:
+        raise HTTPException(400, "El montaje necesita al menos una escena")
+    tecno.save_doc(folder, body)
+    if body.get("tts") and body["tts"] != opts.get("tts"):
+        opts["tts"] = body["tts"]
+        (folder / "ajustes.json").write_text(json.dumps(opts), encoding="utf-8")
+    return {"ok": True}
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/escenas/nueva")
+def scenes_new(cid: str, pid: str, body: Dict[str, Any]):
+    """Escena vacía de un tipo (con sus campos por defecto), para añadirla en el editor."""
+    ch, folder, _ = _scenes_project(cid, pid)
+    tipo = body.get("tipo") if body.get("tipo") in tecno.TYPES else "imagen"
+    texto = body.get("texto") or ""
+    sc = tecno._auto_scene(tipo, texto, [], [], texto, {"items": [], "diff": None}, tecno.cfg(ch).get("moneda") or "€", tecno.cfg(ch))
+    import uuid
+    sc["id"] = "e" + uuid.uuid4().hex[:8]
+    return sc
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/escenas/{sid}/vista")
+def scenes_preview(cid: str, pid: str, sid: str):
+    ch, folder, opts = _scenes_project(cid, pid)
+    try:
+        out = tecno.preview_scene(ch, folder, sid, opts.get("tts") or ch.voz.get("proveedor") or "elevenlabs")
+    except Exception as e:
+        _err(e)
+    return {"file": str(out.relative_to(folder)).replace("\\", "/")}
+
+
+@app.put("/api/channels/{cid}/projects/{pid}/archivo")
+async def scenes_upload(cid: str, pid: str, request: Request, x_filename: str = Header("archivo")):
+    """Sube una imagen, un vídeo, música o una grabación para este vídeo (cuerpo de la petición tal cual)."""
+    ch, folder, _ = _scenes_project(cid, pid)
+    data = await request.body()
+    if not data:
+        raise HTTPException(400, "El archivo ha llegado vacío")
+    if len(data) > 400 * 1024 * 1024:
+        raise HTTPException(400, "Archivo demasiado grande (máx. 400 MB)")
+    from urllib.parse import unquote
+    try:
+        name = tecno.save_upload(folder, data, unquote(x_filename))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"archivo": name}
+
+
+@app.get("/api/channels/{cid}/projects/{pid}/galeria")
+def scenes_gallery(cid: str, pid: str, q: str, tipo: str = "image"):
+    ch, folder, _ = _scenes_project(cid, pid)
+    try:
+        return {"resultados": tecno.gallery_search(ch, q, "video" if tipo == "video" else "image"),
+                "claves": {"pexels": bool(settings.get("pexels_key")), "pixabay": bool(settings.get("pixabay_key"))}}
+    except Exception as e:
+        _err(e)
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/galeria")
+def scenes_gallery_take(cid: str, pid: str, body: Dict[str, Any]):
+    ch, folder, _ = _scenes_project(cid, pid)
+    try:
+        return tecno.gallery_take(folder, body)
+    except Exception as e:
+        _err(e)
+
+
+@app.post("/api/channels/{cid}/projects/{pid}/audio")
+def scenes_remix(cid: str, pid: str):
+    """Cambia solo el audio (música, volumen o salida) sin volver a dibujar las escenas."""
+    ch, folder, _ = _scenes_project(cid, pid)
+    if pipeline.is_running(ch, folder):
+        raise HTTPException(409, "Se está exportando: espera a que termine")
+    try:
+        tecno.remix(ch, folder)
+    except Exception as e:
+        _err(e)
+    return {"ok": True}
+
+
+@app.post("/api/channels/{cid}/tecno/probar")
+def tecno_voice_test(cid: str, body: Dict[str, Any]):
+    """Frase de prueba con la voz del canal y su diccionario de pronunciación."""
+    ch = _ch(cid)
+    text = (body.get("texto") or "").strip()[:400]
+    if not text:
+        raise HTTPException(400, "Escribe una frase de prueba")
+    try:
+        out = tecno.voice_test(ch, text, body.get("tts") or ch.voz.get("proveedor") or "elevenlabs", settings.CACHE_DIR / "prueba_voz")
+    except Exception as e:
+        _err(e)
+    return FileResponse(out, media_type="audio/wav")
 
 
 @app.post("/api/channels/{cid}/projects/{pid}/rerun")

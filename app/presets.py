@@ -125,6 +125,33 @@ PRESETS: dict[str, dict] = {
                  "por_que": "Empieza desde cero y ajústalo todo a tu gusto.", "riesgo": ""},
     },
 
+    "tecno": {
+        "label": "Tecnología por escenas (Shorts)",
+        "nicho": "consumer tech explained in short, visual comparisons: phones, laptops, gadgets, prices and specs",
+        "descripcion_canal": "short visual tech explainers and device comparisons",
+        "color": "#8b5cf6",
+        "voz": _voz(V_ERIC, 0.45),
+        "estilo": {"acento": "#ffa630", "acento_rotulos": "#ffa630", "texto": "#ffffff", "sombra": "#180c2c",
+                   "fuente_subtitulos": "Avenir Next Heavy", "fuente_titulos": "Avenir Next Heavy", "fuente_rotulo": "Avenir Next Heavy",
+                   "fuente_lugar": "Avenir Next Demi Bold", "rotulo": "moderno", "numeros": "arabigos", "ornamento": "ninguno",
+                   "etalonaje": "neutro", "capa": "ninguna", "transiciones": "suaves", "grano": False},
+        "montaje": {"segundos_plano": 4, "proporcion_video": 0.6, "transicion": 0.3, "calidad_crf": 21, "rotulos_capitulo": False},
+        "fuentes": {"imagenes": ["local", "pexels", "pixabay", "wikimedia"], "videos": ["local_match", "pexels", "pixabay"],
+                    "filtro_moderno": False, "busqueda_relleno": "smartphone close up"},
+        "publicacion": {"hashtags": "#shorts #tech #smartphone", "categoria": "28", "dia": 3, "hora": "18:00"},
+        "gpt": {**D25, "duracion": "45-60 seconds", "palabras": "110-160", "max_chars": "1,000", "secciones": "6-9 scenes",
+                "plantilla": "tecno", "narrador": "one curious, friendly host with dry humour",
+                "temas_ejemplo": '"iPhone SE vs iPhone 11 Pro", "why your battery dies in winter"', "pautas_visuales": "",
+                "material_gratis": "animated cards drawn by the app, your own product photos and free Pexels/Pixabay/Wikimedia images"},
+        "guia": {"rpm": "$3 – $8 (estimado)", "rpm_detalle": "Tecnología: buen RPM en vídeos largos; en Shorts, sobre todo para llevar público a la tienda o al canal.",
+                 "duracion": "45-60 s",
+                 "nombres": ["Benno entdeckt Technik", "Tech in 60", "Gadget Duell"],
+                 "voz": "Masculina adulta, cercana y curiosa (Eric, Roger) o Piper en alemán si no quieres gastar.",
+                 "musica": "Electrónica suave y con ritmo. Busca «tech», «corporate», «future bass» en la Biblioteca de audio.",
+                 "por_que": "Formato «Por escenas»: pegas el guion y sale un Short con gráficos animados (comparativas, precios, listas, datos) que puedes retocar escena a escena.",
+                 "riesgo": "Datos verificados y fotos con licencia: nada de imágenes de marcas sin permiso ni precios inventados."},
+    },
+
     "monigotes": {
         "label": "Monigotes: ¿y si...? con dinero",
         "nicho": "personal finance and money 'what if' scenarios explained with stick figures",
@@ -847,7 +874,7 @@ PRESETS: dict[str, dict] = {
 }
 
 # Orden en el selector: originales primero, después los nichos por RPM
-ORDER = ["espacio", "historia", "monigotes", "pixel", "lucky", "jardineria", "nostalgia", "realeza", "terror", "prepping", "paranormal", "estoicismo",
+ORDER = ["espacio", "historia", "tecno", "monigotes", "pixel", "lucky", "jardineria", "nostalgia", "realeza", "terror", "prepping", "paranormal", "estoicismo",
          "psicologia", "ciencia", "viajes", "negocios", "superacion", "espiritualidad", "cristianismo", "fauna",
          "desastres", "catastrofes", "militar", "aviacion", "general"]
 

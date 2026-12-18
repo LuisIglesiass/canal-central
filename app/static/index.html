@@ -153,6 +153,10 @@ input[type=checkbox]:checked { background: var(--acc); } input[type=checkbox]:ch
 label.check.opt { align-items: flex-start; } label.check.opt input { margin-top: 1px; }
 .opt > span { display: grid; gap: 2px; } .opt-t { font-weight: 550; }
 label.check { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; cursor: pointer; }
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 12px; margin-top: 10px; }
+.sc-grid .f > label { font-size: 11.5px; }
+.sc-card textarea.input { height: auto; min-height: 70px; padding: 10px 14px; line-height: 1.45; }
+.sc-top { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 16px; align-items: end; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px 18px; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
 .sw { width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer; background: var(--s); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); transition: transform .3s var(--spring), box-shadow .2s; }
@@ -969,6 +973,7 @@ function drawList() {
 /* nuevo vídeo */
 function viewNew() {
   const draft = S.draft[S.cid] || '', has = draft.trim().length > 0, c = S.ch;
+  if (c.plantilla === 'tecno' && S.mode !== 'propio') S.mode = 'escenas';
   S.tts = S.tts || c.voz.proveedor;
   $('#detail').innerHTML = `
     <div><div class="eyebrow">Nuevo vídeo · ${esc(c.nombre)} ${langTag(c)}</div><h1 style="margin-top:4px;font-size:24px" id="newH1">${S.mode === 'propio' ? 'Sube tu vídeo y pega el guion' : 'Pega el guion de tu GPT'} <span class="muted" style="font-size:15px;font-weight:500">(en ${esc(langName(c))})</span></h1>
@@ -986,7 +991,7 @@ function viewNew() {
       <textarea class="editor" id="script" spellcheck="false" placeholder="${S.mode === 'propio' ? `Pega aquí lo que tiene que decir la voz, tal cual (en ${esc(langName(c))}).&#10;&#10;También vale el guion de tu GPT con TITLE:, TAGS:, DESCRIPTION: y la narración.` : `Todo en ${esc(langName(c))}: título, texto de miniatura, etiquetas, descripción y narración.&#10;&#10;TITLE: …&#10;THUMBNAIL_TEXT: …&#10;TAGS: …&#10;DESCRIPTION:&#10;…&#10;&#10;## SECTION: …&#10;IMAGES: …; …; …&#10;SHORT: yes&#10;[VISUAL: …]&#10;Narración…`}">${esc(draft)}</textarea>
       <div class="card" style="position:sticky; top:0">
         <h2>Formato</h2>
-        <div class="seg" id="segMode">${[['long', 'Vídeo + Shorts'], ['shorts', 'Solo Shorts'], ['propio', 'Mi vídeo']].map(([v, l]) => `<button data-v="${v}" class="${S.mode === v ? 'on' : ''}" onclick="setMode('${v}')">${l}</button>`).join('')}</div>
+        <div class="seg" id="segMode">${[['long', 'Vídeo + Shorts'], ['shorts', 'Solo Shorts'], ['escenas', 'Por escenas'], ['propio', 'Mi vídeo']].map(([v, l]) => `<button data-v="${v}" class="${S.mode === v ? 'on' : ''}" onclick="setMode('${v}')">${l}</button>`).join('')}</div>
         <h2 style="margin-top:18px">Voz</h2>
         <div class="seg" id="segTts">${[['elevenlabs', 'ElevenLabs'], ['kokoro', 'Kokoro'], ['piper', 'Piper'], ['prueba', 'Prueba']].map(([v, l]) => `<button data-v="${v}" class="${S.tts === v ? 'on' : ''}" onclick="setTts('${v}')">${l}</button>`).join('')}</div>
         <p class="muted small" id="ttsHint" style="margin:10px 0 16px">${ttsHint()}</p>
@@ -1010,9 +1015,10 @@ function viewNew() {
 }
 /* «Mi vídeo»: tu vídeo mudo (p. ej. una animación hecha con Claude) + guion → voz, música y subtítulos */
 const newSubText = v => v === 'shorts' ? 'Solo Shorts: cada sección del guion se convierte en un Short vertical independiente.'
+  : v === 'escenas' ? 'Por escenas: el guion (texto normal, con o sin tiempos) se divide en escenas con gráficos animados. Después puedes cambiar cada escena, su imagen, la música y exportar.'
   : v === 'propio' ? 'Tu vídeo sin sonido + el texto que se narra. La app pone la voz del canal, música y subtítulos, y lo ajusta a la duración de la voz.'
   : 'La app genera la voz, busca el material, monta el vídeo y prepara 3 Shorts.';
-const prodLabel = v => v === 'shorts' ? 'Producir Shorts' : v === 'propio' ? 'Poner voz y música' : 'Producir vídeo';
+const prodLabel = v => v === 'shorts' ? 'Producir Shorts' : v === 'escenas' ? 'Crear el montaje' : v === 'propio' ? 'Poner voz y música' : 'Producir vídeo';
 S.own = S.own || { file: null, title: '', subtitulos: true, musica: true, ajuste: 'auto' };
 function drawOwn() {
   const box = $('#ownBox'); if (!box) return;
@@ -1107,6 +1113,14 @@ function setTts(v) { S.tts = v; document.querySelectorAll('#segTts button').forE
 async function doPreview(silent) {
   try {
     const own = S.mode === 'propio';
+    if (S.mode === 'escenas') {
+      const txt = $('#script').value.trim(), words = txt.split(/\s+/).filter(Boolean).length, paras = txt.split(/\n\s*\n/).filter(x => x.trim()).length;
+      $('#prev').innerHTML = `<div class="card" style="margin-top:16px"><div class="row"><h2 style="margin:0">Montaje por escenas</h2><span class="spacer"></span><span class="badge ok">1 Short vertical</span></div>
+        <div class="grid cols-4" style="margin-top:14px"><div class="stat"><b>~${Math.round(words / 2.6)} s</b><span>de voz (aprox.)</span></div><div class="stat"><b>${paras}</b><span>párrafos</span></div>
+        <div class="stat"><b>${words}</b><span>palabras</span></div><div class="stat"><b>${txt.length.toLocaleString('es')}</b><span>caracteres de voz</span></div></div>
+        <p class="muted small" style="margin:12px 0 0">Cada párrafo suele ser una escena: pregunta inicial, dispositivos, chip, precios con contador, cámaras, marca y cierre con el presentador. Lo revisas todo en el editor antes de exportar. Para forzar un tipo, pon una línea <code>[SZENE: precios]</code> encima del párrafo.</p></div>`;
+      return;
+    }
     const p = await api('/api/preview', { method: 'POST', body: JSON.stringify({ script: $('#script').value, mode: S.mode, title: own ? S.own.title : '' }) });
     const dup = p.sections.length !== new Set(p.sections.map(s => s.title)).size;
     if (own) {
@@ -1122,7 +1136,7 @@ async function doPreview(silent) {
         <p class="muted small" style="margin:12px 0 0">Un Short ideal: 120-150 palabras (45-60 s). El título sale de TITLE:, del campo de arriba o de la primera frase.</p></div>`;
       return;
     }
-    if ((p.format || '').startsWith('short') && S.mode !== 'shorts') setMode('shorts');
+    if ((p.format || '').startsWith('short') && S.mode !== 'shorts' && S.mode !== 'escenas') setMode('shorts');
     const only = S.mode === 'shorts';
     $('#prev').innerHTML = `<div class="card" style="margin-top:16px">
       <div class="row"><h2 style="margin:0">${esc(p.title)}</h2><span class="spacer"></span>${only ? `<span class="badge ok">${p.sections.length} Shorts sueltos</span>` : p.shorts === 3 ? '<span class="badge ok">3 Shorts</span>' : `<span class="badge gold">${p.shorts} Shorts marcados</span>`}</div>
@@ -1145,7 +1159,8 @@ async function produce() {
   try {
     const r = await api(P('/projects'), { method: 'POST', body: JSON.stringify({ script: $('#script').value, tts: S.tts, mode: S.mode }) });
     delete S.draft[S.cid]; try { localStorage.setItem('cc-draft', JSON.stringify(S.draft)); } catch (e) {}
-    toast('Producción iniciada'); go(`#/c/${S.cid}/videos/${r.id}`);
+    if (S.mode === 'escenas') S.ptab = 'escenas';
+    toast(S.mode === 'escenas' ? 'Creando el primer montaje' : 'Producción iniciada'); go(`#/c/${S.cid}/videos/${r.id}`);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -1167,6 +1182,183 @@ async function produceOwn() {
   }
 }
 
+/* vídeos por escenas: editor de escenas (app/tecno.py) */
+const SC_FIELDS = {
+  gancho: [['titulo', 'Título grande (acento)'], ['titulo2', 'Segunda línea'], ['dispositivos', 'Dispositivos', 'devs']],
+  dispositivo: [['modelo', 'Modelo'], ['lado', 'Lado', 'sel', [['frente', 'Frente'], ['espalda', 'Espalda']]], ['rotulo', 'Rótulo bajo el móvil'], ['titulo', 'Título (opcional)'], ['titulo2', 'Segunda línea']],
+  chip: [['titulo', 'Título'], ['dispositivos', 'Dispositivos', 'devs'], ['chip', 'Chip (grande)'], ['chip_sub', 'Debajo del chip'], ['pie', 'Frase bajo el chip'], ['en', 'Aparece cuando la voz dice…']],
+  precios: [['titulo', 'Título'], ['titulo2', 'Segunda línea'], ['moneda', 'Moneda'], ['items', 'Precios', 'items'], ['diferencia', 'Diferencia (contador)', 'num'], ['diferencia_en', 'El contador sube cuando la voz dice…'], ['diferencia_rotulo', 'Rótulo de la caja'], ['diferencia_pie', 'Pie de la caja']],
+  camaras: [['titulo', 'Título'], ['titulo2', 'Segunda línea'], ['modelo', 'Modelo'], ['camaras', 'Número de cámaras', 'num'], ['valor', 'Dato grande'], ['pie', 'Detalle'], ['en', 'Zoom cuando la voz dice…'], ['zoom_x', 'Punto del zoom en tu foto: horizontal (0-1)', 'num'], ['zoom_y', 'vertical (0-1)', 'num']],
+  ficha: [['modelo', 'Modelo'], ['anio', 'Año'], ['lineas', 'Datos (uno por línea)', 'lines']],
+  imagen: [['titulo', 'Título'], ['titulo2', 'Segunda línea'], ['texto_grande', 'Texto grande si no hay imagen'], ['busqueda', 'Búsqueda en galerías']],
+  lista: [['titulo', 'Título'], ['titulo2', 'Segunda línea'], ['items', 'Puntos (uno por línea, máx. 5)', 'lines'], ['orden', 'Numeración', 'sel', [['normal', '1, 2, 3…'], ['top', 'Top: 3, 2, 1…']]]],
+  versus: [['titulo', 'Título'], ['a', 'Modelo A'], ['a_anio', 'Año A'], ['b', 'Modelo B'], ['b_anio', 'Año B'], ['filas', 'Datos frente a frente', 'rows', [['etiqueta', 'Dato', 96], ['a', 'Valor A', 0], ['b', 'Valor B', 0], ['ganador', 'Gana', 66, [['', '—'], ['a', 'A'], ['b', 'B']]], ['en', 'Entra al decir…', 96]]]],
+  dato: [['titulo', 'Título (opcional)'], ['valor', 'Número', 'num'], ['decimales', 'Decimales', 'num'], ['unidad', 'Unidad (%, Mio., Std.…)'], ['pie', 'Frase debajo'], ['en', 'El contador sube cuando la voz dice…'], ['anillo', 'Anillo de progreso (para %)', 'check']],
+  antesdespues: [['titulo', 'Título (opcional)'], ['rotulo_a', 'Rótulo de antes'], ['texto_a', 'Texto de antes'], ['rotulo_b', 'Rótulo de después'], ['texto_b', 'Texto de después'], ['en', 'Cambia cuando la voz dice…']],
+  linea: [['titulo', 'Título'], ['eventos', 'Momentos', 'rows', [['anio', 'Año', 90], ['texto', 'Qué pasó', 0], ['en', 'Entra al decir…', 110]]]],
+  proscontras: [['titulo', 'Título'], ['rotulo_pro', 'Rótulo a favor'], ['pros', 'A favor (uno por línea)', 'lines'], ['rotulo_contra', 'Rótulo en contra'], ['contras', 'En contra (uno por línea)', 'lines']],
+  encuesta: [['pregunta', 'Pregunta'], ['opciones', 'Opciones (una por línea, máx. 3)', 'lines'], ['llamada', 'Llamada a comentar']],
+  marca: [['nombre', 'Marca'], ['claim', 'Lema'], ['puntos', 'Puntos (uno por línea)', 'lines'], ['dato', 'Dato destacado'], ['dato_pie', 'Pie del dato'], ['boton', 'Botón']],
+  cierre: [['logo', 'Logo de la marca y dirección web', 'check'], ['url', 'Dirección web'], ['zoom', 'Acercamiento lento a la imagen', 'check'], ['foco_x', 'Centro del encuadre: horizontal (0-1)', 'num'], ['foco_y', 'vertical (0-1)', 'num'], ['objeto_pos', 'Posición del objeto', 'sel', [['mano', 'En la mano (derecha)'], ['centro', 'Centro'], ['izquierda', 'Izquierda']]]],
+};
+const SC_SLOTS = { cierre: ['Imagen o pose del presentador (vacío: la del canal)', 'Objeto que sostiene (opcional)'], marca: ['Logo (vacío: el del canal)'],
+  gancho: ['Imagen del 1.º dispositivo', 'Imagen del 2.º dispositivo'], chip: ['Imagen del 1.º dispositivo', 'Imagen del 2.º dispositivo'],
+  dispositivo: ['Imagen del dispositivo (PNG transparente o foto)'], versus: ['Imagen del modelo A', 'Imagen del modelo B'], dato: ['Imagen (opcional)'],
+  antesdespues: ['Imagen de antes (opcional)', 'Imagen de después (opcional)'], encuesta: ['Imagen (opcional)'], lista: [], linea: [], proscontras: [], camaras: ['Foto de la espalda del modelo'], ficha: ['Imagen del modelo'], imagen: ['Imagen o vídeo'], precios: [] };
+S.sc = null;
+const scF = path => `/api/channels/${S.cid}/files/${encodeURIComponent(S.pid)}/${path}`;
+async function scLoad() { S.sc = await api(P(`/projects/${encodeURIComponent(S.pid)}/escenas`)); S.sc.pid = S.pid; S.sc.dirty = false; }
+async function drawScenes(p) {
+  const el = $('#ptab'); if (!el) return;
+  if (!S.sc || S.sc.pid !== S.pid || !S.sc.dirty) { try { await scLoad(); } catch (e) { el.innerHTML = `<div class="alert">${esc(e.message)}</div>`; return; } }
+  const d = S.sc.doc, a = d.audio || (d.audio = { musica: '', volumen: 0.12, salida: 'mezcla' }), st = Object.fromEntries((S.sc.estado || []).map(x => [x.id, x]));
+  const total = (d.escenas || []).reduce((t, s) => t + (st[s.id]?.segundos ? st[s.id].segundos + 0.3 : (s.texto || '').split(/\s+/).filter(Boolean).length / 2.6), 0);
+  const mus = [['', 'Sin música'], ...S.sc.musica_canal.map(n => ['canal:' + n, n + ' (carpeta del canal)']), ...S.sc.subidos.filter(n => /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(n)).map(n => [n, n + ' (subida)'])];
+  el.innerHTML = `<div class="card" style="margin-bottom:14px">
+      <div class="row"><h2 style="margin:0">Vídeo</h2><span class="muted small">${(d.escenas || []).length} escenas · ~${Math.round(total)} s · vertical 1080×1920</span><span class="spacer"></span>
+        <button class="btn sm" id="scSave" onclick="scSave()" ${S.sc.dirty ? '' : 'disabled'}>Guardar cambios</button>
+        ${S.sc.audioOnly && p.done ? `<button class="btn sm" onclick="scRemix(this)" title="Solo vuelve a mezclar el audio: no rehace las escenas">Aplicar solo el audio</button>` : ''}
+        <button class="btn sm primary" onclick="scExport()">Exportar vídeo</button>
+        ${p.done ? `<a class="btn sm ghost" href="${scF('subida/shorts/short_1.mp4')}" download>Descargar MP4</a><a class="btn sm ghost" href="${scF('subida/pistas/voz.wav')}" download>Solo la voz (WAV)</a>` : ''}</div>
+      <div class="sc-top" style="margin-top:14px">
+        <div class="f"><label>Título</label><input type="text" value="${esc(d.titulo || '')}" oninput="S.sc.doc.titulo=this.value;scDirty()"></div>
+        <div class="f"><label>Voz</label><select onchange="S.sc.tts=this.value;S.sc.doc.tts=this.value;scDirty()">${[['elevenlabs', 'ElevenLabs'], ['piper', 'Piper (gratis)'], ['kokoro', 'Kokoro (gratis, sin alemán)'], ['prueba', 'Prueba (tono, sin voz)']].map(([v, l]) => `<option value="${v}" ${S.sc.tts === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="f"><label>Música</label><div class="row" style="flex-wrap:nowrap;gap:6px"><select onchange="S.sc.doc.audio.musica=this.value;scDirty(true)">${mus.map(([v, l]) => `<option value="${esc(v)}" ${a.musica === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><label class="btn sm" style="cursor:pointer;height:40px" title="Subir música">Subir<input type="file" accept="audio/*" hidden onchange="scUploadMusic(this)"></label></div></div>
+        <div class="f"><label>Volumen de la música <output style="margin-left:auto">${Math.round((a.volumen ?? 0.12) * 100)} %</output></label><input type="range" min="0" max="60" step="1" value="${Math.round((a.volumen ?? 0.12) * 100)}" oninput="this.previousElementSibling.querySelector('output').textContent=this.value+' %';S.sc.doc.audio.volumen=this.value/100;scDirty(true)"></div>
+        <div class="f"><label>Audio del MP4</label><select onchange="S.sc.doc.audio.salida=this.value;scDirty(true)">${[['mezcla', 'Voz + música'], ['voz', 'Solo voz'], ['sin_audio', 'Sin audio']].map(([v, l]) => `<option value="${v}" ${a.salida === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <label class="check"><input type="checkbox" ${d.subtitulos !== false ? 'checked' : ''} onchange="S.sc.doc.subtitulos=this.checked;scDirty()"> Subtítulos palabra a palabra</label>
+      </div>
+      <p class="muted small" style="margin:12px 0 0">Una voz por escena: si cambias el texto de una, solo se rehace esa. «Exportar vídeo» rehace solo las escenas que cambiaron. Si solo cambias la música, su volumen o el audio del MP4, usa «Aplicar solo el audio» (segundos). Voz y pronunciación: <a href="#/c/${S.cid}/ajustes">Ajustes del canal</a>.</p>
+    </div>
+    <div id="scList">${(d.escenas || []).map((s, i) => scCard(s, i, st[s.id] || {})).join('')}
+      <div class="row" style="margin-top:12px"><select id="scAddType" style="width:auto">${Object.entries(S.sc.tipos).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select><button class="btn sm" onclick="scAdd()">+ Añadir escena al final</button></div></div>
+  <div id="scModal"></div>`;
+}
+function scCard(s, i, st) {
+  const fields = SC_FIELDS[s.tipo] || [], slots = SC_SLOTS[s.tipo] || ['Imagen'], dd = s.datos || {};
+  return `<div class="card sc-card" id="sc-${i}" style="margin-bottom:12px">
+    <div class="row" style="gap:8px"><span class="badge">${String(i + 1).padStart(2, '0')}</span>
+      <select onchange="scSetType(${i},this.value)" style="width:auto">${Object.entries(S.sc.tipos).map(([k, l]) => `<option value="${k}" ${k === s.tipo ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <span class="spacer"></span><span class="muted small">${st.segundos ? st.segundos + ' s de voz' : (s.texto ? 'voz sin generar' : 'sin voz')}</span>
+      <button class="btn sm ghost" onclick="scMove(${i},-1)" ${i ? '' : 'disabled'} title="Subir">↑</button><button class="btn sm ghost" onclick="scMove(${i},1)" title="Bajar">↓</button>
+      <button class="btn sm ghost danger" onclick="scDel(${i})" title="Quitar escena">✕</button></div>
+    <div class="grid" style="grid-template-columns:minmax(0,1fr) 220px;gap:18px;margin-top:10px;align-items:start"><div style="min-width:0">
+      <div class="f"><label>Locución (lo que dice la voz)</label><textarea class="input" rows="3" oninput="scSet(${i},'texto',this.value,true)">${esc(s.texto || '')}</textarea></div>
+      <div class="sc-grid">${fields.map(f => scField(i, dd, f)).join('')}
+        <div class="f"><label>Duración (s)</label><input type="number" step="0.1" min="0" placeholder="auto: la voz" value="${s.duracion ?? ''}" oninput="scSet(${i},'duracion',this.value===''?null:parseFloat(this.value),true)"><span class="hint">Vacío: dura lo que la voz. Si pones más, la escena se alarga.</span></div></div>
+      <div class="row" style="margin-top:6px"><label class="btn sm" style="cursor:pointer">${s.audio_propio ? 'Cambiar grabación' : 'Usar una grabación propia'}<input type="file" accept="audio/*" hidden onchange="scUploadAudio(${i},this)"></label>${s.audio_propio ? `<span class="small muted">🎙 ${esc(s.audio_propio)}</span><button class="btn sm ghost" onclick="scSet(${i},'audio_propio',null,true);drawScenes(S.p)">Quitar</button>` : ''}</div>
+    </div><div>${slots.map((lab, k) => scSlot(i, s, k, lab)).join('')}
+      <button class="btn sm block" style="margin-top:10px" onclick="scPreview(${i},this)">▶ Vista previa</button>
+      <div id="scv-${i}">${st.vista ? `<video src="${scF(st.vista)}" controls preload="metadata" style="width:100%;border-radius:10px;margin-top:8px;aspect-ratio:9/16;background:#000"></video>` : ''}</div>
+    </div></div></div>`;
+}
+function scField(i, dd, [k, label, kind, opts]) {
+  const v = dd[k];
+  if (kind === 'check') return `<label class="check" style="grid-column:1/-1"><input type="checkbox" ${v ? 'checked' : ''} onchange="scD(${i},'${k}',this.checked)"> ${esc(label)}</label>`;
+  if (kind === 'sel') return `<div class="f"><label>${esc(label)}</label><select onchange="scD(${i},'${k}',this.value)">${opts.map(([o, l]) => `<option value="${o}" ${v === o ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+  if (kind === 'lines') return `<div class="f" style="grid-column:1/-1"><label>${esc(label)}</label><textarea class="input" rows="3" oninput="scD(${i},'${k}',this.value.split('\\n').map(x=>x.trim()).filter(Boolean))">${esc((v || []).join('\n'))}</textarea></div>`;
+  if (kind === 'devs') return `<div class="f" style="grid-column:1/-1"><label>${esc(label)}</label>${[0, 1].map(n => `<div class="row" style="flex-wrap:nowrap;margin-bottom:6px"><input type="text" placeholder="Modelo ${n + 1}" value="${esc((v || [])[n]?.nombre || '')}" oninput="scDev(${i},'${k}',${n},'nombre',this.value)"><input type="text" placeholder="Año" style="width:90px" value="${esc((v || [])[n]?.anio || '')}" oninput="scDev(${i},'${k}',${n},'anio',this.value)"></div>`).join('')}</div>`;
+  if (kind === 'rows') { const rows = [...(v || [])]; if (rows.length < 5) rows.push({});
+    return `<div class="f" style="grid-column:1/-1"><label>${esc(label)}</label>${rows.map((r, n) => `<div class="row" style="flex-wrap:nowrap;margin-bottom:6px;gap:6px">${opts.map(([ck, cl, cw, co]) => co
+      ? `<select style="width:${cw}px;flex:none" onchange="scDev(${i},'${k}',${n},'${ck}',this.value)" title="${esc(cl)}">${co.map(([ov, ol]) => `<option value="${ov}" ${(r[ck] || '') === ov ? 'selected' : ''}>${esc(ol)}</option>`).join('')}</select>`
+      : `<input type="text" placeholder="${esc(cl)}" style="${cw ? `width:${cw}px;flex:none` : 'flex:1;min-width:0'};padding-left:10px;padding-right:8px" value="${esc(r[ck] ?? '')}" oninput="scDev(${i},'${k}',${n},'${ck}',this.value)">`).join('')}</div>`).join('')}</div>`; }
+  if (kind === 'items') return `<div class="f" style="grid-column:1/-1"><label>${esc(label)}</label>${[0, 1, 2].map(n => { const it = (v || [])[n] || {}; return `<div class="row" style="flex-wrap:nowrap;margin-bottom:6px"><input type="text" placeholder="Modelo" value="${esc(it.nombre || '')}" oninput="scDev(${i},'${k}',${n},'nombre',this.value)"><input type="text" placeholder="Año" style="width:70px" value="${esc(it.anio || '')}" oninput="scDev(${i},'${k}',${n},'anio',this.value)"><input type="number" placeholder="Precio" style="width:100px" value="${it.precio ?? ''}" oninput="scDev(${i},'${k}',${n},'precio',parseFloat(this.value)||0)"><input type="text" placeholder="Entra al decir…" style="width:120px" value="${esc(it.en || '')}" oninput="scDev(${i},'${k}',${n},'en',this.value)"></div>`; }).join('')}<span class="hint">Cada precio entra cuando la voz dice esa palabra (por ejemplo «479»).</span></div>`;
+  return `<div class="f"><label>${esc(label)}</label><input type="${kind === 'num' ? 'number' : 'text'}" ${kind === 'num' ? 'step="any"' : ''} value="${esc(v ?? '')}" oninput="scD(${i},'${k}',${kind === 'num' ? 'this.value===\'\'?null:parseFloat(this.value)' : 'this.value'})"></div>`;
+}
+function scSlot(i, s, k, lab) {
+  const v = (s.visual || [])[k];
+  const isVid = v && /\.(mp4|mov|m4v|webm)$/i.test(v.archivo || '');
+  const media = v ? (isVid ? `<video src="${scF('recursos/' + encodeURIComponent(v.archivo))}" muted loop autoplay playsinline style="width:100%;max-height:150px;object-fit:contain;border-radius:8px;background:#0003"></video>`
+    : `<img src="${scF('recursos/' + encodeURIComponent(v.archivo))}" style="width:100%;max-height:150px;object-fit:contain;border-radius:8px;background:repeating-conic-gradient(#0002 0 25%,#fff1 0 50%) 0 0/14px 14px">`)
+    : `<div class="small dim" style="height:70px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line2,#8884);border-radius:8px;text-align:center;padding:4px">${['camaras', 'dispositivo', 'gancho', 'chip', 'ficha'].includes(s.tipo) ? 'Ilustración del móvil (sube la foto del modelo para usarla)' : 'Sin imagen'}</div>`;
+  const cr = v && v.fuente && v.fuente !== 'Propio' ? `<div class="small muted" style="margin-top:4px;line-height:1.35">${esc(v.fuente)} · ${v.licencia_url ? `<a href="${esc(v.licencia_url)}" target="_blank">${esc(v.licencia || 'licencia')}</a>` : esc(v.licencia || '')}${v.credito ? ' · ' + esc(v.credito) : ''}${v.url ? ` · <a href="${esc(v.url)}" target="_blank">fuente</a>` : ''}</div>` : '';
+  return `<div style="margin-bottom:10px"><div class="small muted" style="margin-bottom:4px">${esc(lab)}</div>${media}${cr}
+    <div class="row" style="gap:6px;margin-top:6px"><label class="btn sm" style="cursor:pointer">Subir<input type="file" accept="image/*,video/*" hidden onchange="scUploadVisual(${i},${k},this)"></label>
+    <button class="btn sm" onclick="scGallery(${i},${k})">Galería</button>${v ? `<button class="btn sm ghost" onclick="scVis(${i},${k},null)">Quitar</button>` : ''}</div></div>`;
+}
+function scDirty(audio) { S.sc.dirty = true; if (audio) S.sc.audioOnly = true; const b = $('#scSave'); if (b) b.disabled = false; }
+function scSet(i, k, v, quiet) { S.sc.doc.escenas[i][k] = v; scDirty(); }
+function scD(i, k, v) { const s = S.sc.doc.escenas[i]; s.datos = s.datos || {}; s.datos[k] = v; scDirty(); }
+function scDev(i, k, n, f, v) { const s = S.sc.doc.escenas[i]; s.datos = s.datos || {}; const l = [...(s.datos[k] || [])]; while (l.length <= n) l.push({}); l[n] = { ...l[n], [f]: v }; s.datos[k] = l; scDirty(); }
+function scVis(i, k, v) { const s = S.sc.doc.escenas[i]; const l = [...(s.visual || [])]; while (l.length <= k) l.push(null); l[k] = v; s.visual = l.map(x => x || {}); while (s.visual.length && !s.visual[s.visual.length - 1].archivo) s.visual.pop(); scDirty(); drawScenes(S.p); }
+async function scSetType(i, tipo) {
+  try { const n = await api(P(`/projects/${encodeURIComponent(S.pid)}/escenas/nueva`), { method: 'POST', body: JSON.stringify({ tipo, texto: S.sc.doc.escenas[i].texto }) });
+    const old = S.sc.doc.escenas[i]; S.sc.doc.escenas[i] = { ...old, tipo, datos: n.datos }; scDirty(); drawScenes(S.p); } catch (e) { toast(e.message, 'err'); }
+}
+async function scAdd() {
+  try { const n = await api(P(`/projects/${encodeURIComponent(S.pid)}/escenas/nueva`), { method: 'POST', body: JSON.stringify({ tipo: $('#scAddType').value }) });
+    S.sc.doc.escenas.push(n); scDirty(); drawScenes(S.p); } catch (e) { toast(e.message, 'err'); }
+}
+function scMove(i, dir) { const l = S.sc.doc.escenas, j = i + dir; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; scDirty(); drawScenes(S.p); }
+function scDel(i) { if (S.sc.doc.escenas.length < 2) return toast('El vídeo necesita al menos una escena', 'err'); if (!confirm('¿Quitar esta escena?')) return; S.sc.doc.escenas.splice(i, 1); scDirty(); drawScenes(S.p); }
+async function scSave(quiet) {
+  if (!S.sc) return;
+  await api(P(`/projects/${encodeURIComponent(S.pid)}/escenas`), { method: 'PUT', body: JSON.stringify({ ...S.sc.doc, tts: S.sc.tts }) });
+  S.sc.dirty = false; const b = $('#scSave'); if (b) b.disabled = true; if (!quiet) toast('Guardado');
+}
+async function scUpload(file) {
+  const r = await fetch(P(`/projects/${encodeURIComponent(S.pid)}/archivo`), { method: 'PUT', body: file, headers: { 'X-Filename': encodeURIComponent(file.name) } });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.statusText); return d.archivo;
+}
+async function scUploadVisual(i, k, input) {
+  const f = input.files && input.files[0]; if (!f) return;
+  try { toast('Subiendo…'); const name = await scUpload(f); scVis(i, k, { archivo: name, fuente: 'Propio', tipo: f.type.startsWith('video') ? 'video' : 'image' }); toast('Archivo listo: guarda o pulsa Vista previa'); } catch (e) { toast(e.message, 'err'); }
+}
+async function scUploadAudio(i, input) {
+  const f = input.files && input.files[0]; if (!f) return;
+  try { const name = await scUpload(f); scSet(i, 'audio_propio', name); drawScenes(S.p); } catch (e) { toast(e.message, 'err'); }
+}
+async function scUploadMusic(input) {
+  const f = input.files && input.files[0]; if (!f) return;
+  try { const name = await scUpload(f); S.sc.subidos.push(name); S.sc.doc.audio.musica = name; scDirty(true); drawScenes(S.p); } catch (e) { toast(e.message, 'err'); }
+}
+async function scPreview(i, btn) {
+  const s = S.sc.doc.escenas[i]; btn.disabled = true; const old = btn.textContent; btn.textContent = 'Generando…';
+  try {
+    if (S.sc.dirty) await scSave(true);
+    const r = await api(P(`/projects/${encodeURIComponent(S.pid)}/escenas/${encodeURIComponent(s.id)}/vista`), { method: 'POST' });
+    const box = $('#scv-' + i); if (box) box.innerHTML = `<video src="${scF(r.file)}?t=${Date.now()}" controls autoplay style="width:100%;border-radius:10px;margin-top:8px;aspect-ratio:9/16;background:#000"></video>`;
+  } catch (e) { toast(e.message, 'err'); }
+  btn.disabled = false; btn.textContent = old;
+}
+async function scExport() {
+  try { if (S.sc && S.sc.pid === S.pid && S.sc.dirty) await scSave(true); S.sc = null;
+    await api(P(`/projects/${encodeURIComponent(S.pid)}/rerun`), { method: 'POST' }); toast('Exportando'); await loadList(); clearInterval(S.timer); S.lastSig = ''; viewProject(true); S.timer = setInterval(() => viewProject(false), 2500);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function scRemix(btn) {
+  btn.disabled = true; btn.textContent = 'Mezclando…';
+  try { await scSave(true); await api(P(`/projects/${encodeURIComponent(S.pid)}/audio`), { method: 'POST' }); S.sc.audioOnly = false; toast('Audio actualizado'); drawScenes(S.p); }
+  catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = 'Aplicar solo el audio'; }
+}
+function scGallery(i, k) {
+  const s = S.sc.doc.escenas[i], dd = s.datos || {};
+  const q = dd.busqueda || dd.modelo || (dd.dispositivos || [])[k]?.nombre || (dd.dispositivos || [])[0]?.nombre || '';
+  $('#scModal').innerHTML = `<div style="position:fixed;inset:0;background:#0008;z-index:50;display:flex;align-items:center;justify-content:center" onclick="if(event.target===this)this.parentElement.innerHTML=''">
+    <div class="card" style="width:min(900px,94vw);max-height:86vh;overflow:auto">
+      <div class="row"><h2 style="margin:0">Galerías gratuitas</h2><span class="spacer"></span><button class="btn sm ghost" onclick="$('#scModal').innerHTML=''">Cerrar</button></div>
+      <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input type="text" id="scQ" value="${esc(q)}" placeholder="Busca en inglés: iphone 11 pro back"><select id="scKind" style="width:auto"><option value="image">Fotos</option><option value="video">Vídeos</option></select><button class="btn primary" onclick="scSearch(${i},${k})">Buscar</button></div>
+      <p class="small muted">Pexels y Pixabay (con su clave gratuita en <a href="#/ajustes">Ajustes</a>) y Wikimedia Commons. Solo licencias que permiten uso comercial. Ojo: si buscas un modelo concreto, comprueba que la foto es de ese modelo; si no, sube tu propia foto.</p>
+      <div id="scRes" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px"></div></div></div>`;
+  $('#scQ').addEventListener('keydown', e => { if (e.key === 'Enter') scSearch(i, k); });
+  if (q) scSearch(i, k);
+}
+async function scSearch(i, k) {
+  const box = $('#scRes'); box.innerHTML = '<div class="muted small">Buscando…</div>';
+  try {
+    const r = await api(P(`/projects/${encodeURIComponent(S.pid)}/galeria?q=${encodeURIComponent($('#scQ').value)}&tipo=${$('#scKind').value}`));
+    S.scRes = r.resultados;
+    box.innerHTML = r.resultados.length ? r.resultados.map((x, n) => `<div style="cursor:pointer" onclick="scTake(${i},${k},${n},this)"><img src="${esc(x.miniatura)}" loading="lazy" style="width:100%;height:150px;object-fit:cover;border-radius:8px;background:#0003">
+      <div class="small" style="margin-top:4px"><b>${esc(x.fuente)}</b>${x.tipo === 'video' ? ' · vídeo' : ''}</div><div class="small muted" style="line-height:1.3">${esc(x.licencia)}${x.credito ? ' · ' + esc(x.credito) : ''}</div><div class="small dim" style="line-height:1.3">${esc(x.nota || '')}</div></div>`).join('')
+      : `<div class="muted small">Nada encontrado.${r.claves.pexels || r.claves.pixabay ? '' : ' Añade la clave gratuita de Pexels o Pixabay en Ajustes para tener más resultados.'}</div>`;
+  } catch (e) { box.innerHTML = `<div class="alert">${esc(e.message)}</div>`; }
+}
+async function scTake(i, k, n, el) {
+  el.style.opacity = .5;
+  try { const v = await api(P(`/projects/${encodeURIComponent(S.pid)}/galeria`), { method: 'POST', body: JSON.stringify(S.scRes[n]) }); $('#scModal').innerHTML = ''; scVis(i, k, v); toast('Añadido con su fuente y licencia'); }
+  catch (e) { toast(e.message, 'err'); el.style.opacity = 1; }
+}
+
 /* proyecto */
 const _seeing = new Set();
 function markSeen(cid, pid) {  // al abrir un vídeo terminado se quita de la burbuja de «sin ver»
@@ -1185,7 +1377,9 @@ async function viewProject(full) {
   const live = p.running || p.uploading;
   if (p.sin_ver && !document.hidden) markSeen(S.cid, S.pid);
   if (S.running && !!S.running[S.cid] !== !!p.running) { S.running[S.cid] = !!p.running; drawRail(); }
-  const sig = `${(p.excluded || []).join(',')}|${p.running}|${p.uploading}|${p.done}|${p.error}|${!!p.exported}|${!!p.youtube}|${S.ptab}|${p.publication?.state}|${S.editCal}|${p.archived}|${p.paused}|${p.upload_error}`;
+  const scn = p.mode === 'escenas';
+  if (scn && !['escenas', 'shorts', 'publish'].includes(S.ptab)) S.ptab = 'escenas';
+  const sig = `${scn ? 'esc|' : ''}${(p.excluded || []).join(',')}|${p.running}|${p.uploading}|${p.done}|${p.error}|${!!p.exported}|${!!p.youtube}|${S.ptab}|${p.publication?.state}|${S.editCal}|${p.archived}|${p.paused}|${p.upload_error}`;
   if (!full && sig === S.lastSig) { updateProgress(p); return; }
   const wasLive = S.lastSig.split('|').slice(1, 3).includes('true');
   S.lastSig = sig; S.p = p;
@@ -1204,6 +1398,7 @@ async function viewProject(full) {
       <div class="row">
         ${p.running ? `<button class="btn" onclick="pauseJob(this)" title="Se detiene en el paso actual. Al reanudar, aprovecha la voz y los planos ya hechos.">⏸ Pausar</button>`
           : !p.done && (p.paused || p.step) ? `<button class="btn primary" onclick="rerun(true)">▶ Reanudar</button>`
+          : scn ? `<button class="btn ${p.error ? 'primary' : 'ghost'}" title="Rehace solo las escenas que cambiaron y vuelve a exportar" onclick="scExport()">↻ ${p.error ? 'Reintentar exportación' : 'Exportar de nuevo'}</button>`
           : `<button class="btn ghost" title="Volver a producir (reaprovecha la voz)" onclick="rerun()">↻ Volver a producir</button>`}
         <button class="btn" onclick="api(P('/projects/${pid}/open'),{method:'POST'})">Abrir carpeta</button>
         <button class="btn ghost" onclick="archiveProject(${!p.archived})" ${p.running ? 'disabled' : ''}>${p.archived ? 'Desarchivar' : 'Archivar'}</button>
@@ -1213,21 +1408,26 @@ async function viewProject(full) {
   if (live || !p.done) {
     const cur = STEPS.indexOf(p.step);
     html += `<div class="card" style="margin-top:22px">
-      ${p.error ? `<div class="alert">⚠ ${esc(p.error)}</div>` : ''}
+      ${p.error ? `<div class="alert">⚠ ${esc(p.error)}${scn ? '<div class="small" style="margin-top:8px">El montaje y las escenas ya hechas se conservan. Corrige lo que falta y pulsa «Reintentar exportación».</div>' : ''}</div>` : ''}
       ${p.uploading ? '' : `<div class="steps">${STEPS.map((s, i) => `<div class="step ${i < cur || p.done ? 'done' : i === cur && p.running ? 'now' : ''}"><i>${i < cur || p.done ? '✓' : i + 1}</i>${s}</div>`).join('')}</div>`}
       <div class="bar"><div id="pbar" style="width:${p.uploading ? 100 : p.progress || 0}%"></div></div>
       <div class="row small muted" style="margin-top:8px"><span id="pstep">${esc(live ? (p.log || []).slice(-1)[0]?.replace(/^\[.*?\]\s*/, '') || '' : p.paused ? 'En pausa: pulsa «Reanudar» para seguir donde lo dejaste' : 'Detenido')}</span><span class="spacer"></span><span id="ppct">${p.uploading ? '' : (p.progress || 0) + '%'}</span></div>
       <details class="log" ${p.error ? 'open' : ''}><summary>Ver registro ▾</summary><pre class="log" id="log">${esc((p.log || []).slice(-80).join('\n'))}</pre></details>
     </div>`;
   }
-  if (p.done && m) {
+  if (scn && !p.running) {
+    const tabs = [['escenas', 'Escenas'], ...(p.done && m ? [['shorts', 'Vídeo'], ['publish', 'Publicar']] : [])];
+    if (!(p.done && m)) S.ptab = 'escenas';
+    html += `<div class="tabs" style="margin-top:22px">${tabs.map(([id, l]) => `<button class="tab ${S.ptab === id ? 'on' : ''}" onclick="setPTab('${id}')">${l}</button>`).join('')}</div><div id="ptab"></div>`;
+  } else if (p.done && m) {
     const shorts = m.shorts || [], only = m.kind === 'shorts';
     if (only && (S.ptab === 'video' || S.ptab === 'thumb')) S.ptab = 'shorts';
     html += `<div class="tabs" style="margin-top:22px">${(only ? [['shorts', `Shorts<span class="badge">${shorts.length}</span>`], ['publish', 'Publicar']] : [['video', 'Vídeo'], ['shorts', `Shorts<span class="badge">${shorts.length}</span>`], ['thumb', 'Miniatura'], ['publish', 'Publicar']]).map(([id, l]) => `<button class="tab ${S.ptab === id ? 'on' : ''}" onclick="setPTab('${id}')">${l}</button>`).join('')}</div><div id="ptab"></div>`;
   }
   const det = $('#detail'); det.classList.toggle('quiet', !full && !!det.innerHTML); det.innerHTML = html;
   const log = $('#log'); if (log) log.scrollTop = log.scrollHeight;
-  if (p.done && m) { drawPTab(m, f, p); showFocusShort(); }
+  if (scn && !p.running) { if (S.ptab === 'escenas') drawScenes(p); else drawPTab(m, f, p); }
+  else if (p.done && m) { drawPTab(m, f, p); showFocusShort(); }
 }
 function showFocusShort() {  // venías del calendario: lleva a ese Short y márcalo
   if (!S.focusShort || S.ptab !== 'shorts') return;
@@ -1694,6 +1894,7 @@ async function tabGpt() {
   const block = (kind, title, desc) => `<div class="card">
       <div class="row"><h2 style="margin:0">${title}</h2><span class="spacer"></span><span class="saved" id="sv-${kind}">Guardado</span>
         <button class="btn sm ghost" onclick="resetGpt('${kind}')" title="Vuelve a generar las instrucciones desde la plantilla del canal">Restaurar plantilla</button>
+        ${c.plantilla === 'tecno' ? '' : `<button class="btn sm ghost" onclick="resetGpt('${kind}','tecno')" title="Instrucciones para el formato «Por escenas» (Shorts de tecnología con marcas [SZENE: …])">Usar las de «Por escenas»</button>`}
         <button class="btn sm primary" onclick="copyText(document.getElementById('g-${kind}').value, 'Instrucciones copiadas: pégalas en ChatGPT')">Copiar instrucciones</button></div>
       <div class="grid cols-3 small" style="margin:14px 0">
         <div class="f"><span class="lab">Nombre en ChatGPT</span><div class="row" style="flex-wrap:nowrap"><b id="gn-${kind}">${esc(kind === 'guionista' ? 'Guionista de ' + c.nombre : 'Ideas de ' + c.nombre)}</b>${copyBtn('gn-' + kind, 'Nombre copiado')}</div></div>
@@ -1725,9 +1926,9 @@ function saveGpt(kind) {
   }, 700);
   _gptSavers[kind]();
 }
-async function resetGpt(kind) {
+async function resetGpt(kind, plantilla) {
   if (!confirm('¿Sustituir estas instrucciones por las de la plantilla? Perderás los cambios que hayas hecho.')) return;
-  await api(P(`/gpt/reset/${kind}`), { method: 'POST' }); toast('Instrucciones restauradas'); tabGpt();
+  await api(P(`/gpt/reset/${kind}${plantilla ? '?plantilla=' + plantilla : ''}`), { method: 'POST' }); toast('Instrucciones restauradas'); tabGpt();
 }
 
 /* ---------- formularios del canal (se guardan solos) ---------- */
@@ -1851,8 +2052,22 @@ async function resUpload(kind, input) {
     const r = await fetch(P('/recursos/' + kind), { method: 'PUT', body: f, headers: { 'X-Filename': encodeURIComponent(f.name) } });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : r.statusText);
-    S.ch.recursos_archivos = d.recursos_archivos; toast(kind === 'logo' ? 'Logo guardado' : 'Presentador guardado'); tabConfig();
+    S.ch.recursos_archivos = d.recursos_archivos; toast(kind === 'logo' ? 'Logo guardado' : kind === 'avatar' ? 'Avatar guardado' : 'Presentador guardado'); tabConfig();
   } catch (e) { toast(e.message, 'err'); }
+}
+function pronSave(text) {
+  const d = {}; text.split('\n').forEach(l => { const m = l.split('='); if (m.length >= 2 && m[0].trim() && m.slice(1).join('=').trim()) d[m[0].trim()] = m.slice(1).join('=').trim(); });
+  S.ch.tecno = { ...(S.ch.tecno || {}), pronunciacion: d };
+  api(P(), { method: 'PUT', body: JSON.stringify({ tecno: { pronunciacion: null } }) }).then(() => chSet('tecno.pronunciacion', d));
+}
+async function pronPlay(btn) {
+  btn.disabled = true; btn.textContent = 'Generando…';
+  try {
+    const r = await fetch(P('/tecno/probar'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: $('#pronTest').value }) });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.detail || r.statusText); }
+    if (S.audio) S.audio.pause(); S.audio = new Audio(URL.createObjectURL(await r.blob())); S.audio.play();
+  } catch (e) { toast(e.message, 'err'); }
+  btn.disabled = false; btn.textContent = '▶ Escuchar';
 }
 async function resDelete(kind) {
   try { const d = await api(P('/recursos/' + kind), { method: 'DELETE' }); S.ch.recursos_archivos = d.recursos_archivos; tabConfig(); }
@@ -1909,6 +2124,19 @@ async function tabConfig() {
       ${range('recursos.segundos_logo', 'Segundos del logo al final', 2, 8, 0.5, null, null, 'Cuánto tiempo se ve el logo antes de acabar.')}
       </div>
       <p class="small muted" style="margin:12px 0 0">En el guion, una línea sola con <code>[PRESENTER]</code> (o <code>[PRESENTADOR]</code>, <code>[MODERATOR]</code>) muestra al presentador desde esa frase hasta la siguiente marca <code>[VISUAL: …]</code> o el final de la sección. Una línea con <code>[LOGO]</code> pone el logo en el cierre de ese vídeo o Short. Las marcas no se leen en voz alta.</p>
+    </div>
+    <div class="card"><h2>Vídeos por escenas (tecnología)</h2><p class="small dim" style="margin:-6px 0 14px">Para el formato «Por escenas» de Nuevo vídeo: cabecera, marca del cierre y cómo pronuncia la voz los nombres difíciles.</p>
+      <div class="grid cols-2">${resBox('avatar', 'Avatar de la cabecera', 'La cara pequeña junto al nombre del canal, arriba a la izquierda. Si no hay, se usa el presentador.')}
+        <div>${inp('tecno.cabecera', 'Texto de la cabecera', { ph: 'BENNO ENTDECKT TECHNIK', hint: 'Vacío: el nombre del canal.' })}${inp('tecno.moneda', 'Moneda', { ph: '€' })}</div></div>
+      <h3>Marca en el cierre</h3>
+      <div class="form-grid">${inp('tecno.marca.nombre', 'Marca', { ph: 'Velaros', hint: 'Si el guion la nombra, sale su tarjeta y el logo en el cierre.' })}${inp('tecno.marca.url', 'Dirección web', { ph: 'velaros.eu' })}
+        ${inp('tecno.marca.claim', 'Lema', { ph: 'Gebraucht. Geprüft.' })}${inp('tecno.marca.boton', 'Botón', { ph: 'Angebote im Kanalprofil' })}
+        ${inp('tecno.marca.dato', 'Dato destacado (opcional)', { ph: '99,4 % positiv' })}${inp('tecno.marca.dato_pie', 'Pie del dato', { ph: 'Bewertungen auf eBay' })}
+        <div class="f" style="grid-column:1/-1"><label>Puntos de la tarjeta (uno por línea)</label><textarea class="input" rows="3" onchange="chSet('tecno.marca.puntos', this.value.split('\n').map(x=>x.trim()).filter(Boolean))">${esc(((S.ch.tecno || {}).marca?.puntos || []).join('\n'))}</textarea></div></div>
+      <h3>Pronunciación</h3>
+      <div class="f"><label>Una línea por nombre: <code>como se escribe = como debe sonar</code></label><textarea class="input" rows="4" placeholder="iPhone SE = Ei-Fon Es-Ih&#10;A13 Bionic = A dreizehn Bionik&#10;Velaros = Weh-la-ros" onchange="pronSave(this.value)">${esc(Object.entries((S.ch.tecno || {}).pronunciacion || {}).map(([k, v]) => k + ' = ' + v).join('\n'))}</textarea><span class="hint">Solo cambia lo que oye la voz: los subtítulos muestran el nombre bien escrito.</span></div>
+      <div class="row" style="flex-wrap:nowrap"><input type="text" id="pronTest" value="Das iPhone SE hat den A13 Bionic. Mehr bei Velaros."><button class="btn" onclick="pronPlay(this)">▶ Escuchar</button></div>
+      <p class="small muted" style="margin:6px 0 0">Usa la voz de este canal (sección Voz). Con ElevenLabs gasta unos pocos caracteres; Piper es gratis.</p>
     </div>
     ${c.guia && c.guia.por_que ? `<div class="card"><h2>Guía del nicho</h2><div class="grid" style="gap:8px">
       ${c.guia.rpm ? `<div class="row"><span class="badge ok">RPM ${esc(c.guia.rpm)}</span><span class="small dim">${esc(c.guia.rpm_detalle || '')}</span></div>` : ''}

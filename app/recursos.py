@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
-KINDS = ("logo", "presentador")
+KINDS = ("logo", "presentador", "avatar")  # avatar: cara pequeña de la cabecera (vídeos por escenas)
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 PRESENTER_TERM = "@presenter"  # búsqueda especial que pone el lector del guion con [PRESENTER]
 

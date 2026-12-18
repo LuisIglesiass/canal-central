@@ -96,7 +96,10 @@ def run(cmd: list[str], cwd: Path | None = None) -> None:
     if cmd and cmd[0] == "ffmpeg":
         cmd = [FFMPEG, *cmd[1:]]
     tid = threading.get_ident()
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=str(cwd) if cwd else None)
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=str(cwd) if cwd else None)
+    except OSError as e:  # p. ej. «[WinError 2]»: el programa no está donde se esperaba
+        raise MediaError(missing_program_msg(cmd[0], e)) from e
     _active[tid] = proc
     try:
         _, stderr = proc.communicate()
@@ -148,8 +151,17 @@ def play_sound(name: str) -> None:
             pass
 
 
+def missing_program_msg(prog: str, e: OSError) -> str:
+    """Mensaje claro cuando no se puede abrir un programa (ffmpeg…): su nombre y la ruta que se intentó abrir."""
+    return (f"No se pudo abrir el programa «{Path(prog).name}» ({e.strerror or e}). Ruta que se intentó abrir: {prog}. "
+            "Si falta, cierra y vuelve a abrir Canal Central (o reinstala con Instalar) y pulsa «Reintentar».")
+
+
 def popen_ffmpeg(args: list[str], **kw) -> subprocess.Popen:
-    return subprocess.Popen([FFMPEG, *args], **kw)
+    try:
+        return subprocess.Popen([FFMPEG, *args], **kw)
+    except OSError as e:
+        raise MediaError(missing_program_msg(FFMPEG, e)) from e
 
 
 def probe_duration(path: Path) -> float:

@@ -16,7 +16,7 @@ from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import captions, channels, media, propio, recursos, render, schedule, settings, subtitles, timing, tts
+from . import captions, channels, media, propio, recursos, render, schedule, settings, subtitles, tecno, timing, tts
 from .assets import ShotFinder
 from .channels import Channel, slugify
 from .media import concat_audio, duration, fmt_timestamp
@@ -68,7 +68,8 @@ def project_folder(ch: Channel, pid: str) -> Path:
 
 def create_project(ch: Channel, script_text: str, provider: str | None = None, mode: str | None = None,
                    title: str = "", own: dict | None = None) -> Path:
-    if mode == "propio":  # «Mi vídeo»: el guion puede ser texto normal, sin TITLE ni secciones
+    raw_text = script_text
+    if mode in ("propio", "escenas"):  # «Mi vídeo» y «Por escenas»: el guion puede ser texto normal, sin TITLE ni secciones
         script_text = propio.wrap_plain(script_text, title)
     script = parse_script(script_text)
     base = f"{time.strftime('%Y-%m-%d')}-{slugify(script.title, 'video')}"
@@ -83,6 +84,11 @@ def create_project(ch: Channel, script_text: str, provider: str | None = None, m
     if mode == "propio":
         opts["mode"] = "propio"
         opts["propio"] = {**propio.DEFAULTS, **{k: v for k, v in (own or {}).items() if k in propio.DEFAULTS}}
+    elif mode == "escenas":  # vídeo de tecnología por escenas: el montaje editable va en escenas.json
+        opts["mode"] = "escenas"
+        doc = tecno.new_doc(ch, raw_text)
+        doc["titulo"] = doc.get("titulo") or script.title
+        tecno.save_doc(folder, doc)
     elif mode == "shorts" or script.format.startswith("short"):
         opts["mode"] = "shorts"
     (folder / "ajustes.json").write_text(json.dumps(opts), encoding="utf-8")
@@ -150,6 +156,9 @@ def run_pipeline(cid: str, folder: Path) -> None:
         if settings.get("sonido_fin"):
             media.play_sound("Basso")
     except Exception as e:
+        if isinstance(e, OSError) and getattr(e, "filename", None):  # falta un archivo o un programa: nombre y ruta
+            e = media.MediaError(f"No se pudo abrir «{Path(str(e.filename)).name}» ({e.strerror or e}). "
+                                 f"Ruta que se intentó abrir: {e.filename}")
         job.state["error"] = str(e)
         job.log(f"❌ Error: {e}")
         if settings.get("sonido_fin"):
@@ -172,7 +181,7 @@ def _ensure_space(ch: Channel, folder: Path, job: Job) -> None:
         fmt = parse_script((folder / "guion.txt").read_text(encoding="utf-8")).format
     except Exception:
         opts, fmt = {}, ""
-    need = MIN_FREE_GB["shorts" if opts.get("mode") in ("shorts", "propio") or fmt.startswith("short") else "long"]
+    need = MIN_FREE_GB["shorts" if opts.get("mode") in ("shorts", "propio", "escenas") or fmt.startswith("short") else "long"]
     if media.free_gb(folder) >= need:
         return
     if settings.get("borrar_tras_subir") is not False:
@@ -357,8 +366,10 @@ def _keep_schedule(out: Path, n_items: int) -> dict | None:
 
 
 def _produce(ch: Channel, folder: Path, job: Job) -> None:
-    script = parse_script((folder / "guion.txt").read_text(encoding="utf-8"))
     opts = json.loads((folder / "ajustes.json").read_text(encoding="utf-8"))
+    if opts.get("mode") == "escenas":
+        return tecno.produce(ch, folder, job, opts)
+    script = parse_script((folder / "guion.txt").read_text(encoding="utf-8"))
     work, out = folder / "trabajo", folder / "subida"
     for d in (work / "voz", work / "img", work / "clips", work / "secciones", out / "shorts"):
         d.mkdir(parents=True, exist_ok=True)
@@ -734,7 +745,8 @@ def list_projects(ch: Channel) -> list[dict]:
                       ("step", "progress", "done", "error", "running", "paused")},
                       "sin_ver": bool(job.state.get("sin_ver")),
                       "running": bool(job.state.get("running")) and is_running(ch, folder),
-                      "kind": "shorts" if meta.get("kind") == "shorts" or opts.get("mode") == "shorts" else "video",
+                      "kind": "shorts" if meta.get("kind") == "shorts" or opts.get("mode") in ("shorts", "escenas") else "video",
+                      "escenas": opts.get("mode") == "escenas",
                       "uploaded": (folder / "subida" / "youtube.json").exists(),
                       "publication": pub.get("state"), "pending": pub.get("pending", 0),
                       "archived": (folder / "archivado.json").exists(),
@@ -772,8 +784,9 @@ def project_detail(ch: Channel, folder: Path) -> dict:
             meta["thumbnail_prompts"] = thumbnail_prompts(parse_script((folder / "guion.txt").read_text(encoding="utf-8")), ch)
         except Exception:
             pass
+    opts = _read_json(folder / "ajustes.json") or {}
     return {"id": folder.name, **state,
-            "meta": meta,
+            "meta": meta, "mode": opts.get("mode") or "", "tts": opts.get("tts") or "",
             "youtube": _read_json(folder / "subida" / "youtube.json"),
             "exported": exported.get("path") if exported else None,
             "excluded": sorted(schedule.excluded_shorts(folder)),
@@ -783,7 +796,7 @@ def project_detail(ch: Channel, folder: Path) -> dict:
 
 
 def preview(script_text: str, mode: str | None = None, title: str = "") -> dict:
-    s = parse_script(propio.wrap_plain(script_text, title) if mode == "propio" else script_text)
+    s = parse_script(propio.wrap_plain(script_text, title) if mode in ("propio", "escenas") else script_text)
     chars = sum(len(x.narration) for x in s.sections)
     return {"title": s.title, "sections": [asdict(x) | {"chars": len(x.narration)} for x in s.sections],
             "words": s.word_count, "chars": chars, "est_minutes": round(s.word_count / 150, 1),
